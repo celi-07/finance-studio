@@ -27,6 +27,7 @@ export default function PrivacyPage() {
       <section aria-labelledby="financial-records">
         <h2 id="financial-records">Financial records</h2>
         <p>Finance Studio stores the information you enter, such as account names and balances, transactions, reimbursement details, investments, goals and notes. The app uses this information to maintain your ledger and generate charts and reports. Finance Studio does not connect to banks or ask for bank login credentials.</p>
+        <p>If you list assets in an investment account, Finance Studio’s server asks Yahoo Finance for their prices when you search for an asset, add one or choose Update prices. It sends only the search text, asset codes and currency, never your amounts, account names or identity.</p>
         <p>In the signed-in app, Supabase stores your records and enforces account-level access controls. In the demo, changes stay in your browser’s local storage.</p>
       </section>
 
