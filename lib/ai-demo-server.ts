@@ -5,6 +5,7 @@ import { configuredCloud, type CloudConfig } from "./ledger-cloud-config.ts";
 import { chatMessageSchema, previewForModel, proposedEntrySchema, statementSchema, type AssistantResult } from "./ai-contract.ts";
 import { createAIDemo, demoActions, SAMPLE_PDF_NAME, type DemoAction } from "./ai-demo.ts";
 import sampleStatement from "./ai-demo-statement.json" with { type: "json" };
+import { streamAssistant, wantsStream, type AssistantProgress } from "./assistant-stream.ts";
 import { handleAssistant, respondWithGemini, type AIEnvironment, type AssistantDependencies } from "./ai-server.ts";
 
 const actionSchema = z.enum(Object.keys(demoActions) as [DemoAction, ...DemoAction[]]);
@@ -56,7 +57,8 @@ async function readRequest(request: Request) {
   try { return requestSchema.parse(JSON.parse(Buffer.concat(chunks).toString("utf8"))); }
   catch { throw new DemoError("Choose a built-in fictional scenario. Custom messages, uploads and ledger records are not accepted by this demo.", 400); }
 }
-export async function handleDemoAssistant(request: Request, env: AIEnvironment = {}, dependencies: DemoDependencies = defaults) {
+export async function handleDemoAssistant(request: Request, env: AIEnvironment = {}, dependencies: DemoDependencies = defaults, emit?: (event: AssistantProgress) => void): Promise<Response> {
+  if (!emit && wantsStream(request)) return streamAssistant(request, (linked, send) => handleDemoAssistant(linked, env, dependencies, send));
   try {
     if (request.method !== "POST") return json({ error: "Use POST." }, 405);
     const origin = request.headers.get("origin");
@@ -84,7 +86,7 @@ export async function handleDemoAssistant(request: Request, env: AIEnvironment =
       body: JSON.stringify({ messages, sheet_id: "", currency: "IDR", previews: state.previews, statement: state.statement }) });
     const response = await handleAssistant(engineRequest, { ...env, SUPABASE_URL: "https://demo.invalid", SUPABASE_PUBLISHABLE_KEY: "sb_publishable_demo" }, {
       demo: true, authenticate: async () => ({ userId: "fictional-portfolio-demo", workspace: createAIDemo() }), respond: dependencies.respond,
-    });
+    }, emit);
     const result = await response.json() as AssistantResult & { error?: string };
     if (!response.ok) return json({ error: result.error ?? "The AI demo could not respond. Try again." }, response.status);
     const next: DemoState = { ...state, turns: state.turns + 1, messages: [...messages, { role: "assistant", text: result.text }],

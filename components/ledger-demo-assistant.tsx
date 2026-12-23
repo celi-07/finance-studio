@@ -7,6 +7,7 @@ import { accountCurrency, money, parseMoney, validateFormEntry, type Entry, type
 import { type ChatMessage, type DraftPreview, type ReportEvidence, type Statement } from "@/lib/ai-contract";
 import { statementChecks } from "@/lib/ai-finance";
 import { demoActions, SAMPLE_PDF_NAME, type DemoAction, type DemoResult } from "@/lib/ai-demo";
+import { readAssistant, STREAM_TYPE } from "@/lib/assistant-stream";
 import { EntryFields } from "./ledger-entry";
 
 type Message = ChatMessage & { id: string; evidence?: ReportEvidence[]; recorded?: boolean };
@@ -50,27 +51,29 @@ export function DemoEntryAssistant({ workspace, onSave }: {
   const [claims, setClaims] = useState<Record<string, ReimbursementMode>>({});
   const [problem, setProblem] = useState("");
   const [working, setWorking] = useState(false);
+  const [progress, setProgress] = useState({ status: "", text: "" });
   const [saving, setSaving] = useState(false);
   const [acknowledged, setAcknowledged] = useState(false);
   const busy = useRef(false);
   const controller = useRef<AbortController | null>(null);
   const thread = useRef<HTMLDivElement>(null);
   const form = useRef<HTMLFormElement>(null);
-  useEffect(() => { if (thread.current) thread.current.scrollTop = thread.current.scrollHeight; }, [messages, working]);
+  useEffect(() => { if (thread.current) thread.current.scrollTop = thread.current.scrollHeight; }, [messages, working, progress]);
   useEffect(() => () => controller.current?.abort(), []);
   const checks = statementChecks(previews, statement);
   const needsAcknowledgement = checks.some(check => !check.ok);
   const locked = working || saving;
   async function send(action: DemoAction) {
     if (busy.current || locked) return;
+    setProgress({ status: "", text: "" });
     busy.current = true; setWorking(true); setProblem("");
     const abort = new AbortController(); controller.current = abort;
     try {
       // Deliberately send only a scenario ID and server-signed context. Never send local records or edits.
-      const response = await fetch("/api/ai-demo", { method: "POST", headers: { "Content-Type": "application/json" }, signal: abort.signal,
+      const response = await fetch("/api/ai-demo", { method: "POST", headers: { "Content-Type": "application/json", Accept: STREAM_TYPE }, signal: abort.signal,
         body: JSON.stringify({ action, state: serverState }) });
-      const result = await response.json() as DemoResult & { error?: string };
-      if (!response.ok) throw Error(result.error || "The demo could not complete this request.");
+      const result = await readAssistant<DemoResult>(response, event => setProgress(current => event.type === "text" ? { ...current, text: current.text + event.text }
+        : event.type === "reset" ? { ...current, text: "" } : { ...current, status: event.text }));
       setServerState(result.state);
       const user: Message = { id: crypto.randomUUID(), role: "user", text: result.userText,
         ...(result.sampleAttached ? { attachments: [{ name: SAMPLE_PDF_NAME, type: "application/pdf", data: "" }] } : {}) };
@@ -86,6 +89,7 @@ export function DemoEntryAssistant({ workspace, onSave }: {
   }
   async function loadRecordedExample() {
     if (busy.current || locked) return;
+    setProgress({ status: "", text: "" });
     busy.current = true; setWorking(true); setProblem("");
     const abort = new AbortController(); controller.current = abort;
     try {
@@ -154,7 +158,8 @@ export function DemoEntryAssistant({ workspace, onSave }: {
           <div className="assistant-markdown"><Markdown remarkPlugins={[remarkGfm]} components={{ a: ({ children }) => <span>{children}</span>, img: () => null }}>{message.text}</Markdown></div>
           {message.attachments?.map((file, index) => <p className="assistant-file" key={index}><FileText size={14}/>{file.name}</p>)}
           {!!message.evidence?.length && <Evidence evidence={message.evidence}/>}</div>)}
-        {working && <p className="assistant-bubble" role="status">Preparing the demo response…</p>}
+        {working && <div className="assistant-bubble" aria-live="off">{progress.text ? <div className="assistant-markdown"><Markdown remarkPlugins={[remarkGfm]} components={{ a: ({ children }) => <span>{children}</span>, img: () => null }}>{progress.text}</Markdown></div>
+          : <p role="status">{progress.status || "Preparing the demo response…"}</p>}</div>}
       </div>
       <div className="assistant-input-area">
         <p className="assistant-privacy">Fictional scenarios only. Google Gemini processes the fixed sample prompts, records and PDF. Your private ledger, uploaded files and review edits are never sent. Reports use the original sample ledger. <a href="/privacy" target="_blank" rel="noreferrer">Privacy</a></p>

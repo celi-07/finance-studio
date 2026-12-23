@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { GeminiContent, GeminiPart, GeminiResponse } from "./ai-server.ts";
+import type { GeminiContent, GeminiPart, GeminiResponse, ResponseProgress } from "./ai-server.ts";
 import { AssistantError, ProviderBusyError } from "./ai-errors.ts";
 import { aiProviders, type AIProvider } from "./ai-provider-config.ts";
 
@@ -10,18 +10,54 @@ const requestSchema = z.object({
   tools: z.array(z.object({ functionDeclarations: z.array(z.object({ name: z.string(), description: z.string(), parametersJsonSchema: z.record(z.string(), z.unknown()) })) })),
 });
 
-export async function respondWithGemini(body: Record<string, unknown>, key: string, signal: AbortSignal): Promise<GeminiResponse> {
+const busy = () => new ProviderBusyError("Gemini is temporarily busy. Try again shortly. No entries were saved.", 503);
+
+/** Joins streamed chunks into one response. Parts carrying a thought signature stay exactly as received. */
+async function readGeminiStream(response: Response, progress: ResponseProgress): Promise<GeminiResponse> {
+  const reader = response.body!.getReader(), decoder = new TextDecoder();
+  const parts: GeminiPart[] = [];
+  let finishReason: string | undefined, promptFeedback: GeminiResponse["promptFeedback"], buffer = "";
+  for (;;) {
+    const { value, done } = await reader.read();
+    buffer += done ? decoder.decode() + "\n\n" : decoder.decode(value, { stream: true });
+    const events = buffer.split(/\r?\n\r?\n/); buffer = events.pop() ?? "";
+    for (const event of events) {
+      const data = event.split(/\r?\n/).filter(line => line.startsWith("data:")).map(line => line.slice(5)).join("\n").trim();
+      if (!data) continue;
+      const chunk = JSON.parse(data) as GeminiResponse & { error?: { code?: number } };
+      if (chunk.error) {
+        if (chunk.error.code === 503) throw busy();
+        throw new AssistantError("The AI service stopped before finishing. Try again. No entries were saved.", 502);
+      }
+      progress.onStart();
+      promptFeedback = chunk.promptFeedback ?? promptFeedback;
+      const candidate = chunk.candidates?.[0];
+      finishReason = candidate?.finishReason ?? finishReason;
+      for (const part of candidate?.content?.parts ?? []) {
+        const last = parts.at(-1), signed = part.thoughtSignature !== undefined;
+        const textOnly = part.text !== undefined && !part.functionCall && !signed;
+        if (textOnly && !part.text) continue;
+        if (textOnly && last?.text !== undefined && !last.functionCall && last.thoughtSignature === undefined && Boolean(last.thought) === Boolean(part.thought)) last.text += part.text;
+        else parts.push({ ...part });
+        if (part.text && !part.thought) progress.onText(part.text);
+      }
+    }
+    if (done) return { candidates: [{ finishReason, content: { role: "model", parts } }], promptFeedback };
+  }
+}
+
+export async function respondWithGemini(body: Record<string, unknown>, key: string, signal: AbortSignal, _provider?: AIProvider, progress?: ResponseProgress): Promise<GeminiResponse> {
   const { model, ...payload } = body;
   if (typeof model !== "string" || !/^[a-zA-Z0-9._-]{1,100}$/.test(model)) throw new AssistantError("The Gemini model configuration is invalid. Contact the site owner.", 503);
-  const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, { method: "POST", redirect: "error", headers: { "x-goog-api-key": key, "Content-Type": "application/json" }, body: JSON.stringify(payload), signal });
+  const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:${progress ? "streamGenerateContent?alt=sse" : "generateContent"}`, { method: "POST", redirect: "error", headers: { "x-goog-api-key": key, "Content-Type": "application/json" }, body: JSON.stringify(payload), signal });
   if (!response.ok) {
     const failure = await response.json().catch(() => null) as { error?: { status?: string } } | null;
     if (response.status === 429) throw new AssistantError("Gemini API quota is exhausted. Try later or ask the site owner to check the project’s quota and billing.", 429);
-    if (response.status === 503) throw new ProviderBusyError("Gemini is temporarily busy. Try again shortly. No entries were saved.", 503);
+    if (response.status === 503) throw busy();
     if ([401, 403, 404].includes(response.status) || failure?.error?.status === "FAILED_PRECONDITION") throw new AssistantError("The Gemini API key, model or project needs attention. Contact the site owner.", 503);
     throw new AssistantError("The AI service could not complete this request. Try again or contact the site owner.", 502);
   }
-  return response.json();
+  return progress ? readGeminiStream(response, progress) : response.json();
 }
 
 function personalError(provider: AIProvider, status: number): never {
@@ -45,8 +81,8 @@ function normalize(parts: GeminiPart[], complete: boolean): GeminiResponse {
   return { candidates: [{ finishReason: complete ? "STOP" : "MAX_TOKENS", content: { role: "model", parts } }] };
 }
 
-export async function respondWithProvider(body: Record<string, unknown>, key: string, signal: AbortSignal, provider: AIProvider = "gemini"): Promise<GeminiResponse> {
-  if (provider === "gemini") return respondWithGemini(body, key, signal);
+export async function respondWithProvider(body: Record<string, unknown>, key: string, signal: AbortSignal, provider: AIProvider = "gemini", progress?: ResponseProgress): Promise<GeminiResponse> {
+  if (provider === "gemini") return respondWithGemini(body, key, signal, provider, progress);
   const input = requestSchema.parse(body);
   const system = input.systemInstruction.parts.map(part => part.text).join("\n");
   const declarations = input.tools.flatMap(group => group.functionDeclarations);
