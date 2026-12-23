@@ -15,7 +15,8 @@ import { Brand, Empty, Field, Modal, SignedInAccount } from "./ledger-ui";
 import { Picker, ReportingPeriod, type PeriodMode } from "./ledger-picker";
 import { CombinedOverview, filterActivity, Investments, Overview, Reimbursements, Transactions, type Filters } from "./ledger-views";
 import { RETURNING_COOKIE } from "@/lib/site";
-import { FinanceWelcome, ProviderSignIn, VerifyEmail } from "./finance-welcome";
+import { ProviderSignIn, VerifyEmail } from "./finance-welcome";
+import { WelcomePage } from "./welcome-page";
 import { ActivityCalendar, GoalDialog, SavingsGoals } from "./ledger-planning";
 import { EntryAssistant } from "./ledger-assistant";
 import { prepareWorkspacePreview, type WorkspacePreview } from "@/lib/ai-workspace";
@@ -383,7 +384,7 @@ export default function LedgerApp({ cloud, welcomeFirst }: { cloud: CloudConfig 
     window.history.replaceState(null, "", "/");
   }}/>;
   // Signed-out visitors and search engines get the landing page in the first response, before the session check.
-  if ((!configured && !showAccess) || configured && !signedIn && !problem && (!loading || welcomeFirst && !showAccess)) return <FinanceWelcome demo={!configured} onStart={() => setShowAccess(true)}/>;
+  if ((!configured && !showAccess) || configured && !signedIn && !problem && (!loading || welcomeFirst && !showAccess)) return <WelcomePage demo={!configured} onStart={() => setShowAccess(true)}/>;
   if (configured && (loading || !signedIn || problem && data === emptyWorkspace)) return <main className="auth-screen"><section className="panel auth-panel"><Brand/>{problem ? <Empty title="Couldn’t load your records" description={problem} action={<div className="button-line"><button className="button secondary" onClick={() => window.location.reload()}>Try again</button><button className="button quiet" onClick={signOut}>Sign out</button></div>}/> : <p role="status">Loading your records…</p>}</section></main>;
 
   const page = routes[route];
