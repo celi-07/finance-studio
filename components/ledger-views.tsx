@@ -10,7 +10,7 @@ import {
   accountCurrency, accountName, activity, claims, dayLabel, kinds, majorAmount, money, monthLabel, overviewHistory, paymentKey, periodLabel, periodReport, reimbursementReport, shiftMonth, today, workspaceForBook,
   type Activity, type Currency, type Kind, type Receipt, type Workspace,
 } from "@/lib/ledger";
-import { accountIcons, accountTones, ActivityRow, Empty, palette } from "./ledger-ui";
+import { accountIcons, accountTones, ActivityRow, Empty, lean, palette } from "./ledger-ui";
 import { Picker } from "./ledger-picker";
 
 export function SectionHeading({ title, subtitle, action }: { title: string; subtitle?: string; action?: ReactNode }) {
@@ -196,7 +196,7 @@ export function Overview({ workspace, period, currency, onBrowse, onOpen, onAdd 
   ];
   return <>
     <div className="overview-grid">
-      <section className="panel cash-report" aria-label="Cash balance and movement">
+      <section className="panel cash-report" aria-label="Cash balance and movement" {...lean}>
         <div className="balance-header">
           <div className="balance-main">
             <span className="balance-label">Cash balance</span>
