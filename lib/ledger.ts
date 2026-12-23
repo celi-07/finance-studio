@@ -23,7 +23,7 @@ export const amountExample = (currency: Currency) => currency === "IDR" ? "125.0
 export const majorAmount = (amount: number, currency: Currency) => amount / 10 ** minorDigits(currency);
 export type AccountKind = "bank" | "wallet" | "cash" | "investment";
 export type FieldType = "text" | "number" | "date" | "select" | "checkbox";
-export type FieldValue = string | number | boolean;
+type FieldValue = string | number | boolean;
 // Saved demo accounts from before currency support use IDR.
 export type FinanceBook = { id: string; name: string };
 type BookRecord = { ledger_id?: string | null };
@@ -32,7 +32,7 @@ export type SavingsGoal = BookRecord & { id: string; name: string; currency: Cur
 export type Account = BookRecord & { id: string; name: string; kind: AccountKind; currency?: Currency; opening_minor: number; opening_date: string; archived: boolean };
 export type Category = BookRecord & { id: string; name: string; applicable_kind: "income" | "expense"; color: string; archived: boolean };
 export type Field = BookRecord & { id: string; label: string; field_type: FieldType; options: string[]; required: boolean; position: number; archived: boolean };
-export type ReimbursementShare = { id: string; amount_minor: number; counterparty: string; due_on: string | null };
+type ReimbursementShare = { id: string; amount_minor: number; counterparty: string; due_on: string | null };
 export type ReimbursementDraft = Omit<ReimbursementShare, "amount_minor"> & { amount: string };
 export type Entry = {
   id: string; occurred_on: string; kind: Kind; description: string; amount_minor: number; account_id: string;
@@ -340,7 +340,7 @@ export function entryClaims(entry: Entry): ReimbursementShare[] {
   if (!entry.reimbursable_minor) return [];
   return entry.reimbursement_claims ?? [{ id: entry.id, amount_minor: entry.reimbursable_minor, counterparty: entry.counterparty, due_on: entry.due_on }];
 }
-export const claimKey = (expenseId: string, claimId: string) => expenseId + ":" + claimId;
+const claimKey = (expenseId: string, claimId: string) => expenseId + ":" + claimId;
 export const paymentKey = (receipt: Receipt) => receipt.payment_group_id ?? receipt.id;
 export const receiptClaimKey = (receipt: Receipt) => claimKey(receipt.expense_id, receipt.claim_id ?? receipt.expense_id);
 const linkedIncomeIds = (workspace: Workspace) => new Set(workspace.reimbursement_receipts.map(receipt => receipt.income_entry_id));

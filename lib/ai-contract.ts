@@ -5,7 +5,7 @@ import { personalAIConfigSchema } from "./ai-provider-config.ts";
 export const MAX_UPLOAD_BYTES = 3 * 1024 * 1024;
 export const MAX_PREVIEWS = 150;
 export const currencySchema = z.enum(Object.keys(currencies) as [Currency, ...Currency[]]);
-export const attachmentSchema = z.object({
+const attachmentSchema = z.object({
   name: z.string().min(1).max(160),
   type: z.enum(["application/pdf", "image/png", "image/jpeg", "text/plain", "text/csv"]),
   data: z.string().max(Math.ceil(MAX_UPLOAD_BYTES / 3) * 4),
@@ -51,7 +51,7 @@ export const reportDownloadSchema = z.object({
   period: z.string().regex(/^(all|(?:19|20|21)\d{2}(?:-(?:0[1-9]|1[0-2]))?)$/),
   currency: currencySchema, scope: z.enum(["sheet", "all"]), sheet_id: z.string().max(80).nullable(),
 }).strict();
-export type ReportDownload = z.infer<typeof reportDownloadSchema>;
+type ReportDownload = z.infer<typeof reportDownloadSchema>;
 export type AssistantResult = { text: string; previews: DraftPreview[] | null; statement: Statement | null; evidence: ReportEvidence[];
   downloads?: ReportDownload[]; changes?: import("./ai-workspace.ts").WorkspacePreview[] };
 export const assistantRequestSchema = z.object({

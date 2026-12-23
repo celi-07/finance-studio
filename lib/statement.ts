@@ -1,7 +1,7 @@
 import type { Activity, Currency, Workspace } from "./ledger.ts";
 import { accountName, activity, activityLabel, amountText, balanceUpdateTitle, balances, cashLedger, currencyLabel, dayLabel, formatMoneyInput, inPeriod, periodReport, periodLabel, periodStart, receiptClaimKey, reimbursementReport, today, workspaceForCurrency } from "./ledger.ts";
 
-export type StatementKind = "overview" | "transactions" | "reimbursements" | "investments";
+type StatementKind = "overview" | "transactions" | "reimbursements" | "investments";
 const titles: Record<StatementKind, string> = {
   overview: "Financial overview", transactions: "Transaction statement",
   reimbursements: "Reimbursement statement", investments: "Investment statement",
@@ -39,7 +39,7 @@ export function overviewCashSummary(workspace: Workspace, period: string, curren
     netMovement: cash.inflow - cash.outflow, closing: cash.end, accounts };
 }
 
-export function statementFileName(kind: StatementKind) {
+function statementFileName(kind: StatementKind) {
   return `Finance Studio - ${screenNames[kind]} - ${filenameDate.format(new Date())}.pdf`;
 }
 

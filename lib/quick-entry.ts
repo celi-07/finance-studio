@@ -15,7 +15,7 @@ const currencyCode = (token?: string) => {
   return upper === "RP" ? "IDR" : upper === "$" ? "USD" : isCurrency(upper) ? upper : undefined;
 };
 type DraftKind = "income" | "expense";
-export type QuickDraft = { draft: EntryDraft; currency: Currency };
+type QuickDraft = { draft: EntryDraft; currency: Currency };
 
 function dateFrom(token: string, dateToday: string) {
   const relative = token.toLowerCase();

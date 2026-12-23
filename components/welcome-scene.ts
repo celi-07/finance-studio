@@ -15,7 +15,7 @@ const random = (seed: number) => { const x = Math.sin(seed * 127.1 + 311.7) * 43
 const FOV = 32;
 const STACKED = .62;
 
-export type SceneOptions = { root: HTMLElement; canvas: HTMLCanvasElement; still: boolean; onReady: () => void };
+type SceneOptions = { root: HTMLElement; canvas: HTMLCanvasElement; still: boolean; onReady: () => void };
 
 export function startScene({ root, canvas, still, onReady }: SceneOptions): () => void {
   const renderer = new WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: "high-performance" });
@@ -126,7 +126,7 @@ export function startScene({ root, canvas, still, onReady }: SceneOptions): () =
     const columnX = (column: number) => (column - 2) * gap * shrink;
     const front = finale * stageRect.height * .16;
     const inStage = pointer.y > stageRect.top && pointer.y < stageRect.bottom;
-    spending.forEach((row, i) => {
+    spending.forEach((_, i) => {
       const near = !still && inStage && travel > .9 && Math.abs(pointer.x - width / 2 - stageAt.x - columnX(i)) < gap * shrink / 2;
       hover[i] = lerp(hover[i], near ? 1 : 0, follow(7, dt)); labels[i].toggleAttribute("data-hover", near);
     });

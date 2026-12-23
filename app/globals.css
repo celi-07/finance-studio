@@ -687,7 +687,6 @@ strong { font-weight: var(--font-emphasis); }
 .assistant-preview .history-note { margin: 16px 20px 0; }
 .assistant-preview .button-line, .assistant-preview .form-message { margin: 12px 20px; }
 .assistant-preview .button-line { justify-content: flex-end; }
-.assistant-preview .preview-total { display: block; padding: 12px 20px 0; font-size: 1.55rem; font-variant-numeric: tabular-nums; }
 .assistant-empty { padding: 18px 20px; }
 .ai-layout .assistant-chat { height: var(--assistant-height); min-height: 0; grid-template-rows: auto minmax(0, 1fr) auto; }
 .ai-layout .assistant-preview { min-height: var(--assistant-height); display: flex; flex-direction: column; }

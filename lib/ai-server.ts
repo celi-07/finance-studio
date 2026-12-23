@@ -56,7 +56,7 @@ const defaultDependencies: AssistantDependencies = {
 function tool(name: string, description: string, schema: z.ZodType) {
   const parameters = z.toJSONSchema(schema); delete parameters.$schema;
   // Gemini's constrained decoder follows enum/anyOf; literal const/oneOf can be ignored.
-  const compatible = JSON.parse(JSON.stringify(parameters, (key, value) => {
+  const compatible = JSON.parse(JSON.stringify(parameters, (_, value) => {
     if (!value || typeof value !== "object" || Array.isArray(value)) return value;
     const { const: literal, oneOf, ...rest } = value;
     return { ...rest, ...(literal !== undefined ? { enum: [literal] } : {}), ...(oneOf ? { anyOf: oneOf } : {}) };
