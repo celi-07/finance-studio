@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, type ComponentProps, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useRef, type ComponentProps, type PointerEvent, type ReactNode } from "react";
 import {
   ArrowLeftRight, Banknote, BanknoteArrowDown, BriefcaseBusiness, ChartNoAxesCombined, ChevronRight, CircleDollarSign,
   HeartPulse, House, Landmark, LogOut, PenTool, ReceiptText, ShoppingBag, TicketCheck, TrainFront, TrendingDown, TrendingUp, Utensils, WalletMinimal, X, type LucideIcon,
@@ -60,10 +60,10 @@ export function Modal({ title, subtitle, onClose, children, wide, accentHeader, 
     </div>
   </dialog>;
 }
-export function Empty({ title, description, action, icon: Icon = CircleDollarSign }: {
+export function Empty({ title, description, action, icon: Icon }: {
   title: string; description: string; action?: ReactNode; icon?: LucideIcon;
 }) {
-  return <div className="empty"><span className="glyph"><Icon size={22} /></span><h3>{title}</h3><p>{description}</p>{action}</div>;
+  return <div className="empty">{Icon ? <span className="glyph"><Icon size={22}/></span> : <span className="empty-coins" aria-hidden="true"><i/><i/><i>Rp</i></span>}<h3>{title}</h3><p>{description}</p>{action}</div>;
 }
 export function Field({ label, children, error, full, hint }: { label: string; children: ReactNode; error?: string; full?: boolean; hint?: string }) {
   return <label className={"field" + (full ? " full" : "")}>
@@ -77,13 +77,26 @@ export function SignedInAccount({ email, onSignOut }: { email: string; onSignOut
     <button type="button" className="button quiet session-signout" onClick={onSignOut}><LogOut size={16} aria-hidden="true"/>Sign out</button>
   </div>;
 }
+/** Entries saved a moment ago, so their rows can land into place. */
+export const FreshEntries = createContext<ReadonlySet<string>>(new Set());
+/** Lean a card slightly toward the cursor. */
+export const lean = {
+  onPointerMove(event: PointerEvent<HTMLElement>) {
+    if (event.pointerType === "touch" || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const card = event.currentTarget, box = card.getBoundingClientRect(), x = (event.clientX - box.left) / box.width, y = (event.clientY - box.top) / box.height;
+    card.style.setProperty("--lean-x", (0.5 - y) * 2.4 + "deg"); card.style.setProperty("--lean-y", (x - 0.5) * 2.4 + "deg");
+    card.style.setProperty("--light-x", x * 100 + "%"); card.style.setProperty("--light-y", y * 100 + "%");
+  },
+  onPointerLeave(event: PointerEvent<HTMLElement>) { event.currentTarget.style.setProperty("--lean-x", "0deg"); event.currentTarget.style.setProperty("--lean-y", "0deg"); },
+};
 export function ActivityRow({ row, workspace, onOpen }: { row: Activity; workspace: Workspace; onOpen: (row: Activity) => void }) {
+  const fresh = useContext(FreshEntries).has(row.entry?.id ?? "");
   const fallback = activityStyles[row.kind];
   const category = workspace.categories.find(item => item.id === row.entry?.category_id);
   const Icon = category ? categoryIcons[category.name.toLowerCase()] ?? fallback.icon : fallback.icon;
   const tone = (category && categoryTones.get(category.color)) || fallback.tone;
   const amount = activityMoney(row, currencyForAccount(workspace, row.accountId));
-  return <button type="button" className="activity-row" onClick={() => onOpen(row)} aria-label={"View " + row.title + ", " + activityLabel(row) + ", " + amount}>
+  return <button type="button" className="activity-row" data-fresh={fresh || undefined} onClick={() => onOpen(row)} aria-label={"View " + row.title + ", " + activityLabel(row) + ", " + amount}>
     <span className="glyph" data-tone={tone} aria-hidden="true"><Icon size={17} /></span>
     <span className="activity-text"><strong>{row.title}</strong><small>{row.category} <span aria-hidden="true">·</span> {accountName(workspace, row.accountId)}</small></span>
     <span className="activity-meta"><strong className={row.amount > 0 && row.kind !== "transfer" ? "positive" : ""}>{amount}</strong><small>{dayLabel(row.date)}</small></span>

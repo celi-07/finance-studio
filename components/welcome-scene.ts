@@ -1,11 +1,10 @@
 import {
-  CanvasTexture, CircleGeometry, Color, DirectionalLight, ExtrudeGeometry, Group, HemisphereLight, InstancedMesh, LatheGeometry, MathUtils, Mesh, MeshBasicMaterial,
-  MeshPhysicalMaterial, NeutralToneMapping, Object3D, PCFShadowMap, PerspectiveCamera, PlaneGeometry, PMREMGenerator, Quaternion, Scene, ShadowMaterial, Shape, ShapeGeometry,
-  SRGBColorSpace, TextureLoader, Vector2, Vector3, WebGLRenderer, Euler, type BufferGeometry, type Texture,
+  DirectionalLight, Euler, ExtrudeGeometry, Group, HemisphereLight, InstancedMesh, MathUtils, Mesh, MeshBasicMaterial, MeshPhysicalMaterial, NeutralToneMapping, Object3D, PCFShadowMap,
+  PerspectiveCamera, PlaneGeometry, PMREMGenerator, Quaternion, Scene, ShadowMaterial, ShapeGeometry, SRGBColorSpace, TextureLoader, Vector2, Vector3, WebGLRenderer, type Texture,
 } from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
-import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { money } from "@/lib/ledger";
+import { buildMark, coinGeometry, coinMaterials, roundedRect, type Keep } from "./scene-kit";
 import { COIN_MINOR, spending } from "./welcome-spending";
 
 // One unit is one CSS pixel at z = 0, so every object can be placed from the position of a page element.
@@ -15,37 +14,6 @@ const follow = (rate: number, dt: number) => 1 - Math.exp(-rate * dt);
 const random = (seed: number) => { const x = Math.sin(seed * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
 const FOV = 32;
 const STACKED = .62;
-
-function roundedRect(width: number, height: number, radius: number) {
-  const shape = new Shape(), x = -width / 2, y = -height / 2;
-  shape.moveTo(x + radius, y); shape.lineTo(x + width - radius, y); shape.absarc(x + width - radius, y + radius, radius, -Math.PI / 2, 0, false);
-  shape.lineTo(x + width, y + height - radius); shape.absarc(x + width - radius, y + height - radius, radius, 0, Math.PI / 2, false);
-  shape.lineTo(x + radius, y + height); shape.absarc(x + radius, y + height - radius, radius, Math.PI / 2, Math.PI, false);
-  shape.lineTo(x, y + radius); shape.absarc(x + radius, y + radius, radius, Math.PI, Math.PI * 1.5, false);
-  return shape;
-}
-/** Unit coin: radius 1, thickness .2, lying flat, with a beveled edge and two faces that carry the symbol. */
-function coinGeometry(): BufferGeometry {
-  const h = .1, body = new LatheGeometry([[.84, h * .72], [.88, h * .95], [.94, h], [.985, h * .8], [1, h * .45], [1, -h * .45], [.985, -h * .8], [.94, -h], [.88, -h * .95], [.84, -h * .72]].map(([x, y]) => new Vector2(x, y)).reverse(), 48);
-  const top = new CircleGeometry(.85, 40).rotateX(-Math.PI / 2).translate(0, h * .72, 0);
-  const bottom = new CircleGeometry(.85, 40).rotateX(Math.PI / 2).translate(0, -h * .72, 0);
-  return mergeGeometries([body, mergeGeometries([top, bottom])!], true)!;
-}
-function symbolTextures(symbol: string): { map: Texture; bump: Texture } {
-  const draw = (background: string, ink: string, blur: number) => {
-    const canvas = document.createElement("canvas"); canvas.width = canvas.height = 256;
-    const c = canvas.getContext("2d")!;
-    c.fillStyle = background; c.fillRect(0, 0, 256, 256);
-    c.fillStyle = c.strokeStyle = ink; c.lineWidth = 5; if (blur) c.filter = `blur(${blur}px)`;
-    c.beginPath(); c.arc(128, 128, 106, 0, Math.PI * 2); c.stroke();
-    c.font = `700 ${symbol.length > 1 ? 108 : 146}px "Finance Studio", sans-serif`; c.textAlign = "center"; c.textBaseline = "alphabetic";
-    const size = c.measureText(symbol);
-    c.fillText(symbol, 128, 128 + (size.actualBoundingBoxAscent - size.actualBoundingBoxDescent) / 2);
-    return new CanvasTexture(canvas);
-  };
-  const map = draw("#fff", "#00000085", 0); map.colorSpace = SRGBColorSpace; map.anisotropy = 4;
-  return { map, bump: draw("#555", "#fff", 1.5) };
-}
 
 export type SceneOptions = { root: HTMLElement; canvas: HTMLCanvasElement; still: boolean; onReady: () => void };
 
@@ -65,18 +33,9 @@ export function startScene({ root, canvas, still, onReady }: SceneOptions): () =
   const labels = spending.map((_, i) => stage.querySelector<HTMLElement>(`[data-column="${i}"]`)!);
   const amounts = labels.map(label => label.querySelector<HTMLElement>("[data-amount]")!);
   const disposables: { dispose(): void }[] = [environment, pmrem];
-  const keep = <T extends { dispose(): void }>(item: T) => { disposables.push(item); return item; };
+  const keep: Keep = item => { disposables.push(item); return item; };
 
-  // The Finance Studio mark, from the same measurements as favicon.svg.
-  const mark = new Group();
-  const block = (size: number, radius: number, depth: number, color: string, x: number, y: number, z: number) => {
-    const geometry = keep(new ExtrudeGeometry(roundedRect(size - 2, size - 2, radius), { depth: depth - 2, bevelEnabled: true, bevelThickness: 1.4, bevelSize: 1.4, bevelSegments: 5, curveSegments: 14 }));
-    const mesh = new Mesh(geometry, keep(new MeshPhysicalMaterial({ color, roughness: .24, metalness: .08, clearcoat: 1, clearcoatRoughness: .12, envMapIntensity: .9 })));
-    mesh.position.set(x, y, z); mark.add(mesh); return mesh;
-  };
-  block(80, 20, 16, "#17171b", 0, 0, -9);
-  const tiles = ([[20, 5, 8, "#639aee", -10, 10], [14, 4, 6, "#4878c9", 13, 13], [14, 4, 6, "#4878c9", -13, -13], [20, 5, 8, "#91c5f5", 10, -10]] as const)
-    .map(([size, radius, depth, color, x, y]) => ({ mesh: block(size, radius, depth, color, x, y, 8), x, y }));
+  const { mark, openTiles } = buildMark(keep);
   scene.add(mark);
 
   // Coins: one instanced mesh per spending category, plus a set in other currencies.
@@ -84,9 +43,7 @@ export function startScene({ root, canvas, still, onReady }: SceneOptions): () =
   type Coin = { column: number; level: number; mesh: InstancedMesh; index: number; seed: number; start: number; drop: number; push: Vector3; speed: Vector3; spin: number };
   const coins: Coin[] = [], meshes: InstancedMesh[] = [];
   const addCoins = (column: number, count: number, symbol: string, color: string) => {
-    const { map, bump } = symbolTextures(symbol); keep(map); keep(bump);
-    const base = { color, metalness: .42, roughness: .3, clearcoat: .7, clearcoatRoughness: .2, envMapIntensity: 1.15 };
-    const mesh = new InstancedMesh(shape, [keep(new MeshPhysicalMaterial(base)), keep(new MeshPhysicalMaterial({ ...base, map, bumpMap: bump, bumpScale: 3 }))], count);
+    const mesh = new InstancedMesh(shape, coinMaterials(keep, symbol, color), count);
     mesh.castShadow = mesh.receiveShadow = true; mesh.frustumCulled = false; scene.add(mesh); meshes.push(mesh);
     for (let i = 0; i < count; i++) {
       const seed = coins.length + 1;
@@ -152,7 +109,7 @@ export function startScene({ root, canvas, still, onReady }: SceneOptions): () =
     mark.position.copy(markAt); mark.position.y += Math.sin(time * 1.1) * size * .035;
     mark.rotation.set(smooth.y * .42 + .12 + Math.sin(time * .7) * .05, smooth.x * .6 - .38 * (1 - travel) + Math.sin(time * .5) * .08 + (closing ? 0 : travel * Math.sin(progress * 11) * .5), Math.sin(time * 5) * .07 * pouring);
     const open = .5 + .5 * Math.sin(time * 1.3) + pouring * 5 + burst * 16;
-    for (const tile of tiles) tile.mesh.position.set(tile.x * (1 + open * .012), tile.y * (1 + open * .012), 8 + open * 1.1);
+    openTiles(open);
 
     // Stacks: seen from slightly above.
     const lean = .3; tilt.setFromEuler(euler.set(lean, 0, 0)); const cos = Math.cos(lean), sin = Math.sin(lean);

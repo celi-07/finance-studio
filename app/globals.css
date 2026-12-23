@@ -1094,10 +1094,6 @@ strong { font-weight: var(--font-emphasis); }
 .landing-header nav a[data-current] { color: var(--ink); }
 .nav-coin { position: absolute; bottom: -20px; left: 0; width: 20px; height: 20px; margin-left: -10px; border-radius: 50%; transform: translateX(var(--coin-x, 0)) rotate(var(--coin-turn, 0)); background: radial-gradient(circle at 34% 28%, #f8e3b6, #dcae68 62%, #b98740); box-shadow: 0 2px 5px #0004, inset 0 0 0 1.5px #0000001f; }
 .nav-coin i { position: absolute; inset: 0; display: grid; place-items: center; font: 700 9px "Finance Studio", sans-serif; color: #5b3d12; }
-/* Buttons lean toward the cursor and catch the light. */
-.landing .button.large { position: relative; overflow: hidden; translate: var(--px, 0) var(--py, 0); transition: translate 380ms var(--ease-spring), background 160ms; }
-.landing .button.large::after { content: ""; position: absolute; inset: -40% 60% -40% -50%; rotate: 18deg; background: linear-gradient(90deg, transparent, #ffffff59, transparent); translate: -120% 0; }
-.landing .button.large svg { transition: translate 260ms var(--ease-out); } .landing .button.large:hover svg { translate: 5px 0; }
 /* Tiles tilt with depth, and each one plays out what it describes. */
 .landing-features { perspective: 1700px; }
 .tile { position: relative; transform-style: preserve-3d; transform: rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); transition: transform 420ms var(--ease-out), box-shadow 420ms var(--ease-out); overflow: visible; }
@@ -1110,7 +1106,6 @@ strong { font-weight: var(--font-emphasis); }
 .sheets { overflow: visible; } .sheets li { transition: transform 460ms var(--ease-spring); transform-origin: 50% 160%; } .sheets li:last-child { border-radius: 15px 15px 0 0; }
 .grid-sample td { transition: background 300ms; }
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
-  .landing .button.large:hover::after { translate: 460% 0; transition: translate 750ms var(--ease-out); }
   .tile:hover { transition-duration: 120ms, 420ms; box-shadow: 0 34px 60px -18px #17284744; z-index: 2; }
   .tile:hover::before { opacity: 1; }
   .tile:hover > :last-child { transform: translateZ(42px); } .tile:hover > :first-child { transform: translateZ(18px); }
@@ -1160,3 +1155,52 @@ strong { font-weight: var(--font-emphasis); }
     @keyframes slide { from { opacity: 0; translate: 70px 0; } to { opacity: 1; translate: none; } }
   }
 }
+
+/* Loading screen: the still logo first, then its 3D version in the same place. */
+.loading-screen { position: fixed; inset: 0; z-index: 40; display: grid; align-content: center; justify-items: center; background:
+    radial-gradient(ellipse 54rem 46rem at 1% -3%, var(--canvas-orchid), transparent 77%), radial-gradient(ellipse 52rem 34rem at 101% 0, var(--canvas-peach), transparent 79%),
+    radial-gradient(ellipse 51rem 44rem at 86% 100%, var(--canvas-mint), transparent 80%), linear-gradient(155deg, var(--canvas), var(--canvas-end)); }
+.loading-object { position: relative; display: grid; place-items: center; width: 400px; max-width: 100vw; height: 380px; }
+.loading-object img { translate: 0 12px; }
+.loading-object canvas { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity 260ms; }
+.loading-screen[data-live] canvas { opacity: 1; } .loading-screen[data-live] img { visibility: hidden; }
+.loading-screen p { min-height: 1.45em; color: var(--muted); font-size: .92rem; }
+
+/* App feedback: things you can click rise slightly, and their icons give a small spring. Reading surfaces stay still. */
+.cash-report { transform: perspective(1400px) rotateX(var(--lean-x, 0deg)) rotateY(var(--lean-y, 0deg)); }
+.empty-coins { position: relative; display: block; width: 74px; height: 62px; margin-bottom: 4px; perspective: 500px; }
+.empty-coins i { position: absolute; left: 13px; bottom: 0; display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; font: 700 1rem "Finance Studio", sans-serif; color: #5b3d12;
+  background: radial-gradient(circle at 34% 28%, #f8e3b6, #dcae68 62%, #b98740); box-shadow: inset 0 0 0 3px #ffffff30, inset 0 0 0 4px #0000001a, 0 4px 0 #a5762f, 0 8px 12px #17284726; transform: rotateX(56deg) translateZ(var(--stack, 0)); }
+.empty-coins i:nth-child(1) { --stack: 0px; filter: hue-rotate(110deg) saturate(.75); } .empty-coins i:nth-child(2) { --stack: 14px; filter: hue-rotate(185deg) saturate(.9); } .empty-coins i:nth-child(3) { --stack: 28px; }
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  :is(.button.primary, .button.secondary):hover:not(:disabled) { translate: 0 -1px; box-shadow: 0 6px 16px color-mix(in srgb, var(--ink) 15%, transparent); }
+  .button.primary:hover:not(:disabled) { box-shadow: 0 8px 20px color-mix(in srgb, var(--accent) 34%, transparent); }
+  :is(.button.primary, .button.secondary):active:not(:disabled) { translate: 0 0; box-shadow: none; }
+  .button, .icon-button { transition: background-color 170ms ease, border-color 170ms ease, color 170ms ease, box-shadow 200ms ease, scale 180ms var(--ease-out), translate 200ms var(--ease-out); }
+  :is(.button, .icon-button) svg { transition: transform 280ms var(--ease-spring); }
+  .button:hover:not(:disabled) svg { transform: scale(1.13); } .icon-button:hover:not(:disabled) svg { transform: scale(1.16); }
+  .button.large:hover svg { transform: translateX(4px); }
+  .nav a:not([aria-current=page]):hover svg { transform: scale(1.12) rotate(-5deg); }
+  .activity-row { transition: background-color 170ms ease, box-shadow 220ms ease, translate 220ms var(--ease-out); }
+  .activity-row:hover { position: relative; z-index: 1; translate: 0 -2px; border-top-color: transparent; background: var(--surface); box-shadow: 0 0 0 1px color-mix(in srgb, var(--ink) 6%, transparent), 0 8px 20px #17284726; }
+  .activity-row:active { translate: 0 0; }
+  .activity-row:hover .glyph { transform: scale(1.12) rotate(-6deg); }
+  :is(.summary-row, .account-card, .metric, .setting-row, .goal-card, .claim-card) .glyph { transition: transform 320ms var(--ease-spring); }
+  :is(.summary-row, .account-card, .metric, .goal-card, .claim-card):hover .glyph { transform: scale(1.1) rotate(-6deg); }
+  .chart-bars i { transition: height 620ms var(--ease-out), opacity 270ms ease, filter 200ms ease, transform 260ms var(--ease-out); }
+  .chart-group:hover .chart-bars i { filter: brightness(1.07) saturate(1.1); transform: scaleY(1.025); }
+  .category-bars li .category-dot { transition: scale 260ms var(--ease-spring); } .category-bars li:hover .category-dot { scale: 1.5; }
+  .cash-report { transition: transform 420ms var(--ease-out); }
+  .cash-report:hover { transition-duration: 140ms; }
+  .cash-report:hover .balance-header::before { background: radial-gradient(300px circle at var(--light-x, 50%) var(--light-y, 50%), color-mix(in srgb, var(--surface) 46%, transparent), transparent 75%), radial-gradient(ellipse 50% 130% at 100% 110%, var(--wash-peach), transparent 76%); }
+  .empty-coins i { transition: transform 420ms var(--ease-spring); }
+  .empty:hover .empty-coins i:nth-child(1) { transform: translateX(-20px) rotateX(38deg) rotateZ(-14deg); } .empty:hover .empty-coins i:nth-child(2) { transform: translateX(20px) rotateX(38deg) rotateZ(14deg); } .empty:hover .empty-coins i:nth-child(3) { transform: translateY(-13px) rotateX(14deg) translateZ(20px); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .loading-screen:not([data-live]) img { animation: breathe 1.7s ease-in-out infinite alternate; }
+  .loading-screen { transition: opacity 420ms ease; } .loading-object { transition: scale 480ms var(--ease-out); }
+  .activity-row[data-fresh] { animation: land 620ms cubic-bezier(.2, .9, .3, 1) both; }
+  @keyframes breathe { from { scale: 1; } to { scale: 1.05; } }
+  @keyframes land { from { opacity: 0; background: var(--wash-mint); transform: perspective(900px) translateY(-34px) rotateX(26deg); } 60% { background: var(--wash-mint); } to { opacity: 1; transform: none; } }
+}
+.loading-screen[data-leaving] { opacity: 0; pointer-events: none; } .loading-screen[data-leaving] .loading-object { scale: 1.22; }

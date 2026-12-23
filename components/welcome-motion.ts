@@ -47,12 +47,6 @@ export function useLandingMotion(root: RefObject<HTMLDivElement | null>, onStep:
           const near = target?.contains(chip) ? Math.max(0, 1 - distance / 95) : 0;
           chip.style.setProperty("--near", near.toFixed(3));
         }
-        const pull = (event.target as Element).closest<HTMLElement>(".button.large");
-        for (const button of page.querySelectorAll<HTMLElement>(".button.large")) {
-          const box = button.getBoundingClientRect();
-          button.style.setProperty("--px", button === pull ? (event.clientX - box.left - box.width / 2) * .16 + "px" : "0px");
-          button.style.setProperty("--py", button === pull ? (event.clientY - box.top - box.height / 2) * .28 + "px" : "0px");
-        }
       }, options);
       page.addEventListener("pointerleave", release, options);
     }
