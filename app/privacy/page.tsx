@@ -5,6 +5,7 @@ import { Brand } from "@/components/ledger-ui";
 export const metadata: Metadata = {
   title: "Privacy Policy | Finance Studio",
   description: "How Finance Studio uses and protects your account information and financial records.",
+  alternates: { canonical: "/privacy" },
 };
 
 export default function PrivacyPage() {
