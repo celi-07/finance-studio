@@ -2,7 +2,7 @@
 
 import { createContext, useContext, useEffect, useRef, type ComponentProps, type PointerEvent, type ReactNode } from "react";
 import {
-  ArrowLeftRight, Banknote, BanknoteArrowDown, BriefcaseBusiness, ChartNoAxesCombined, ChevronRight, CircleDollarSign,
+  ArrowLeftRight, Banknote, BanknoteArrowDown, BriefcaseBusiness, ChartNoAxesCombined, ChevronRight,
   HeartPulse, House, Landmark, LogOut, PenTool, ReceiptText, ShoppingBag, TicketCheck, TrainFront, TrendingDown, TrendingUp, Utensils, WalletMinimal, X, type LucideIcon,
 } from "lucide-react";
 import { accountName, activityLabel, activityMoney, currencyForAccount, dayLabel, formatMoneyInput, type AccountKind, type Activity, type Currency, type Workspace } from "@/lib/ledger";

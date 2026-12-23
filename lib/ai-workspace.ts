@@ -17,7 +17,7 @@ export const workspaceActionSchema = z.object({ change: z.discriminatedUnion("ty
   z.object({ type: z.literal("record_reimbursement_payment"), account_id: id, received_on: date, income_entry_id: id.nullable(), allocations: z.array(z.object({ expense_id: id, claim_id: id, amount }).strict()).min(1).max(30), notes: z.string().max(2000) }).strict(),
   z.object({ type: z.literal("undo_reimbursement_payment"), receipt_id: id }).strict(),
 ]) }).strict();
-export type WorkspaceAction = z.infer<typeof workspaceActionSchema>;
+type WorkspaceAction = z.infer<typeof workspaceActionSchema>;
 export type WorkspacePreview = { id: string; action: WorkspaceAction; collection: Collection; rows: Workspace[Collection]; title: string; detail: string; remove?: { id: string; paymentGroup?: string } };
 
 function minor(value: string, currency: Currency, positive = false) {

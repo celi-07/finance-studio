@@ -154,7 +154,7 @@ export function ReportingPeriod({ value, mode, onChange, onModeChange }: {
   </div>;
 }
 
-export function ReportingMonth({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+function ReportingMonth({ value, onChange }: { value: string; onChange: (value: string) => void }) {
   const [open, setOpen] = useState(false);
   const [year, setYear] = useState(value.slice(0, 4));
   const validYear = /^(?:19|20|21)[0-9]{2}$/.test(year);

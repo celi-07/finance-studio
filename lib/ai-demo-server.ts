@@ -13,7 +13,7 @@ const requestSchema = z.object({ action: actionSchema, state: z.string().max(180
 const stateSchema = z.object({ version: z.literal(1), expires: z.number(), turns: z.number().int().min(0).max(8),
   messages: z.array(chatMessageSchema).max(16), previews: z.array(proposedEntrySchema).max(150), statement: statementSchema.nullable() }).strict();
 type DemoState = z.infer<typeof stateSchema>;
-export type DemoDependencies = {
+type DemoDependencies = {
   reserve: (visitorHash: string, cloud: CloudConfig) => Promise<boolean>;
   respond: AssistantDependencies["respond"];
   now?: () => number;
