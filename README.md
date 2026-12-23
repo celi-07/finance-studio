@@ -36,7 +36,7 @@ Supabase pauses Free projects after about a week of low database activity. [verc
 
 ## Google Search
 
-The landing page is rendered on the server so search engines can read it without signing in. Each public page sets a canonical URL on **https://finance-studio.whiteeorangee.com** from [lib/site.ts](lib/site.ts). When you add a public page, give it a canonical URL and list it in [sitemap.xml](public/sitemap.xml). Keep the **google….html** verification file in **public**, because [Google Search Console](https://search.google.com/search-console) uses it to confirm ownership.
+The landing page is rendered on the server so search engines can read it without signing in. Each public page sets a canonical URL on **https://finance-studio.whiteeorangee.com** from [lib/site.ts](lib/site.ts). When you add a public page, give it a canonical URL and list it in [sitemap.xml](public/sitemap.xml). Keep the **google….html** verification files in **public**, because [Google Search Console](https://search.google.com/search-console) uses them to confirm ownership, one per Google account.
 
 ## Set up Google and Apple sign-in
 
