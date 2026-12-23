@@ -11,11 +11,13 @@ import type { CloudConfig } from "@/lib/ledger-cloud-config";
 import { downloadStatement } from "@/lib/statement";
 import { EntryDialog } from "./ledger-entry";
 import { BalanceUpdateDialog, BookDialog, DeleteSheetDialog, FinanceGuide, ManagementDialog, ReceiptDialog, Settings, TaskForm, ValueDialog, type Management } from "./ledger-settings";
-import { Brand, Empty, Field, Modal, SignedInAccount } from "./ledger-ui";
+import { Brand, Empty, Field, FreshEntries, Modal, SignedInAccount } from "./ledger-ui";
+import { LoadingScreen } from "./loading-screen";
 import { Picker, ReportingPeriod, type PeriodMode } from "./ledger-picker";
 import { CombinedOverview, filterActivity, Investments, Overview, Reimbursements, Transactions, type Filters } from "./ledger-views";
 import { RETURNING_COOKIE } from "@/lib/site";
-import { FinanceWelcome, ProviderSignIn, VerifyEmail } from "./finance-welcome";
+import { ProviderSignIn, VerifyEmail } from "./finance-welcome";
+import { WelcomePage } from "./welcome-page";
 import { ActivityCalendar, GoalDialog, SavingsGoals } from "./ledger-planning";
 import { EntryAssistant } from "./ledger-assistant";
 import { prepareWorkspacePreview, type WorkspacePreview } from "@/lib/ai-workspace";
@@ -154,6 +156,7 @@ export default function LedgerApp({ cloud, welcomeFirst }: { cloud: CloudConfig 
   const [recovery, setRecovery] = useState(false);
   const [problem, setProblem] = useState("");
   const [notice, setNotice] = useState("");
+  const [fresh, setFresh] = useState<ReadonlySet<string>>(new Set());
   const [panel, setPanel] = useState<Panel | null>(null);
   const [exporting, setExporting] = useState(false);
   const [filters, setFilters] = useState<Filters>({ search: "", kind: "", account: "" });
@@ -236,6 +239,11 @@ export default function LedgerApp({ cloud, welcomeFirst }: { cloud: CloudConfig 
     }
   }, [cloud]);
   useEffect(() => {
+    if (!fresh.size) return;
+    const timer = setTimeout(() => setFresh(new Set()), 1600);
+    return () => clearTimeout(timer);
+  }, [fresh]);
+  useEffect(() => {
     if (!notice) return;
     const timer = setTimeout(() => setNotice(""), 4800);
     return () => clearTimeout(timer);
@@ -278,6 +286,7 @@ export default function LedgerApp({ cloud, welcomeFirst }: { cloud: CloudConfig 
       const next = { ...dataRef.current, [collection]: [...dataRef.current[collection].filter(row => !ids.has(row.id)), ...rows] };
       if (!configured) writeDemo(next);
       update(next);
+      if (collection === "transactions") setFresh(ids);
       setNotice(rows.length === 1 ? "Changes saved" : rows.length + " changes saved");
     } finally { saving.current = false; }
   }
@@ -383,12 +392,13 @@ export default function LedgerApp({ cloud, welcomeFirst }: { cloud: CloudConfig 
     window.history.replaceState(null, "", "/");
   }}/>;
   // Signed-out visitors and search engines get the landing page in the first response, before the session check.
-  if ((!configured && !showAccess) || configured && !signedIn && !problem && (!loading || welcomeFirst && !showAccess)) return <FinanceWelcome demo={!configured} onStart={() => setShowAccess(true)}/>;
-  if (configured && (loading || !signedIn || problem && data === emptyWorkspace)) return <main className="auth-screen"><section className="panel auth-panel"><Brand/>{problem ? <Empty title="Couldn’t load your records" description={problem} action={<div className="button-line"><button className="button secondary" onClick={() => window.location.reload()}>Try again</button><button className="button quiet" onClick={signOut}>Sign out</button></div>}/> : <p role="status">Loading your records…</p>}</section></main>;
+  if ((!configured && !showAccess) || configured && !signedIn && !problem && (!loading || welcomeFirst && !showAccess)) return <WelcomePage demo={!configured} onStart={() => setShowAccess(true)}/>;
+  if (configured && !problem && (loading || !signedIn)) return <FreshEntries.Provider value={fresh}><LoadingScreen key="loading"/></FreshEntries.Provider>;
+  if (configured && (loading || !signedIn || problem && data === emptyWorkspace)) return <main className="auth-screen"><section className="panel auth-panel"><Brand/><Empty title="Couldn’t load your records" description={problem} action={<div className="button-line"><button className="button secondary" onClick={() => window.location.reload()}>Try again</button><button className="button quiet" onClick={signOut}>Sign out</button></div>}/></section></main>;
 
   const page = routes[route];
   const close = () => setPanel(null);
-  return <div className="app-shell" data-route={route}>
+  return <FreshEntries.Provider value={fresh}><LoadingScreen key="loading" leaving/><div className="app-shell" data-route={route}>
     <a className="skip-link" href="#main-content">Skip to content</a>
     <aside className="sidebar">
       <div className="sidebar-brand"><Brand/></div>
@@ -434,7 +444,6 @@ export default function LedgerApp({ cloud, welcomeFirst }: { cloud: CloudConfig 
           </div>
         </header>
         {problem && <div className="form-message error" role="alert"><CircleAlert size={18}/>{problem}<button className="button quiet" onClick={() => setProblem("")}>Dismiss</button></div>}
-        {loading && <div className="panel"><Empty title="Opening Finance Studio" description="Loading entries and accounts…"/></div>}
         <div className="page-content" key={"content-" + route}>
           {!loading && route === "overview" && (combinedSheets || showingAllCurrencies
             ? <CombinedOverview workspace={reportBase} period={period} currencies={showingAllCurrencies ? availableCurrencies : [currency]} allSheets={combinedSheets} onOpenSheet={selectSheet}/>
@@ -531,5 +540,5 @@ export default function LedgerApp({ cloud, welcomeFirst }: { cloud: CloudConfig 
     {panel?.type === "reset" && <TaskForm title="Reset demo data?" subtitle="This replaces the entries and settings saved in this browser with the original fictional data." close={close} label="Reset demo"
       submit={async () => { const fresh = createDemo(); writeDemo(fresh); update(fresh); setBookId(""); setAllSheets(true); setMonth(today().slice(0, 7)); setPersonFilter(undefined); setProblem(""); setNotice("Demo reset"); }}/>}
     {notice && <div className="toast" role="status"><ShieldCheck size={18}/>{notice}</div>}
-  </div>;
+  </div></FreshEntries.Provider>;
 }

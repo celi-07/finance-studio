@@ -57,7 +57,7 @@ export function financialReport(data: Workspace, sheet: string, input: z.infer<t
           .map(e => ({ date: e.occurred_on, description: e.description, gross_expense: safeMoney(e.amount_minor, currency), personal_spending: safeMoney(e.amount_minor - e.reimbursable_minor, currency), account: accountName(workspace, e.account_id), category: categoryName(workspace, e.category_id) })),
         categories: report.categories.map(row => ({ name: row.name, personal_spending: safeMoney(row.amount, currency) })),
         accounts: report.accounts.map(row => ({ id: row.account.id, name: row.account.name, archived: row.account.archived, opening_date: row.account.opening_date, balance: safeMoney(row.value, currency), valuation_date: row.valuation?.valued_on ?? null })),
-        outstanding_claims: report.claims.map(row => ({ description: row.entry.description, person: row.counterparty, remaining: safeMoney(row.remaining, currency) })),
+        outstanding_claims: report.claims.filter(row => row.remaining > 0).map(row => ({ description: row.entry.description, person: row.counterparty, remaining: safeMoney(row.remaining, currency) })),
       };
     }),
   };

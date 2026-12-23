@@ -60,6 +60,8 @@ test("instant answers use the same totals as the ledger and keep currencies and 
   assert.ok(largest.indexOf("Dinner") < largest.indexOf("Coffee beans")); assert.ok(!largest.includes("Shop stock"));
   assert.ok(ask("largest expenses this month across all sheets").text.includes("Shop stock"));
   assert.ok(ask("who owes me").text.includes("Sam")); assert.ok(ask("who owes me").text.includes(money(11000000, "IDR")));
+  const settled = setup(); settled.reimbursement_receipts = [{ id: "r", expense_id: "Dinner", account_id: "bca", amount_minor: 11000000, received_on: "2026-12-05", notes: "" }];
+  assert.match(quickReply(settled, "", "who owes me", "IDR", { now }).text, /Nobody owes you money/);
   const usd = ask("expenses this month in USD").text; assert.ok(usd.includes("USD")); assert.ok(!usd.includes("### IDR"));
   assert.match(ask("Berapa pengeluaran saya bulan ini?").text, /Total pengeluaran/);
   assert.match(ask("expenses in 2019").text, /No expenses recorded/);
