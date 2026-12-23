@@ -30,6 +30,10 @@ Leave the Supabase settings blank to use the demo. The sample entries are fictio
 
 Private Site access and Finance Studio sign-in are separate. Database policies restrict authenticated users to their own financial records. To verify the connection, use two Supabase accounts in separate browser profiles. Create accounts and entries in each, confirm the other account's records are absent, and sign out to verify that Finance Studio returns to sign-in. For API-level isolation checks, use user tokens to attempt cross-owner reads, changes and links.
 
+## Keep Supabase awake
+
+Supabase pauses Free projects after about a week of low database activity. [vercel.json](vercel.json) runs a Vercel cron job that calls **/api/keep-alive** once a day, between 20:00 and 21:00 UTC (03:00 to 04:00 in Jakarta). The route writes to the AI demo usage counter from migration 012 and uses one of the demo’s 100 daily requests. It never reads financial records. Cron jobs run only on the production deployment. Check **Settings → Cron Jobs** in Vercel for runs and errors. The mobile app shares this Supabase project, so it needs no separate job. [Supabase project pausing](https://supabase.com/docs/guides/platform/free-project-pausing)
+
 ## Set up Google and Apple sign-in
 
 1. In [Google Auth Platform → Clients](https://console.cloud.google.com/auth/clients), open the **Web application** client used by Supabase. Under **Authorized JavaScript origins**, add the Finance Studio origin, **https://finance-studio-ten.vercel.app**, with no path. For local testing, add the exact local origin you use. Add your account as a test user if the app is in Testing. [Google Identity Services setup](https://developers.google.com/identity/gsi/web/guides/get-google-api-clientid)
