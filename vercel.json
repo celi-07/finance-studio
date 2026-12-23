@@ -1,4 +1,7 @@
 {
+    "crons": [
+        { "path": "/api/keep-alive", "schedule": "0 20 * * *" }
+    ],
     "headers": [
         {
             "source": "/",
