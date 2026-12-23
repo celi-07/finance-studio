@@ -1005,6 +1005,8 @@ strong { font-weight: var(--font-emphasis); }
 .story-copy li p { margin-top: 5px; color: var(--muted); font-size: .95rem; line-height: 1.55; }
 .story-copy li > i { position: absolute; inset: auto 17px 9px; height: 3px; border-radius: 3px; background: linear-gradient(90deg, var(--tone-orchid), var(--flow-in)); transform: scaleX(0); transform-origin: 0 0; }
 .story-copy li[data-active] > i { transform: scaleX(var(--step-progress, 0)); }
+/* With a wheel the story rests on each step, so its bar fills by itself. */
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) { .story-copy li[data-active] > i { transform: none; transition: transform 1s var(--ease-out); } }
 .story-stage { position: relative; height: min(78svh, 760px); }
 .story-stage ul { display: grid; align-content: center; gap: 14px; height: 100%; margin: 0; padding: 0; list-style: none; }
 .story-stage li { display: grid; grid-template-columns: 1fr auto; font-size: .9rem; }

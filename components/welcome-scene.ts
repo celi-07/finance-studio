@@ -71,7 +71,14 @@ export function startScene({ root, canvas, still, onReady }: SceneOptions): () =
     sky.intensity = scheme.matches ? .65 : 1; (floor.material as ShadowMaterial).opacity = scheme.matches ? .42 : .19;
     loader.load(`/landing/overview-${scheme.matches ? "dark" : "light"}-1680.webp`, texture => {
       if (stopped) return texture.dispose();
-      texture.colorSpace = SRGBColorSpace; texture.anisotropy = 8; screenMap?.dispose(); screenMap = texture; picture.map = texture; picture.needsUpdate = true; if (still) queue();
+      texture.colorSpace = SRGBColorSpace; texture.anisotropy = 8; screenMap?.dispose(); screenMap = texture; picture.map = texture; picture.needsUpdate = true;
+      // Draw the hidden parts once now, so their first appearance does not stutter mid-scroll.
+      renderer.initTexture(texture);
+      const shown = [screen.visible, floor.visible], culled = screen.children.map(child => child.frustumCulled);
+      screen.visible = floor.visible = true; screen.children.forEach(child => { child.frustumCulled = false; });
+      renderer.render(scene, camera);
+      [screen.visible, floor.visible] = shown; screen.children.forEach((child, i) => { child.frustumCulled = culled[i]; });
+      if (still) queue();
     });
   };
 

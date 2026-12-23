@@ -1,4 +1,5 @@
 import { useEffect, type RefObject } from "react";
+import { climb } from "./welcome-climb";
 
 /** Scroll and cursor effects for the landing page. The page is complete and readable without them. */
 export function useLandingMotion(root: RefObject<HTMLDivElement | null>, onStep: (step: number) => void) {
@@ -28,6 +29,8 @@ export function useLandingMotion(root: RefObject<HTMLDivElement | null>, onStep:
     };
     const queue = () => { request ||= requestAnimationFrame(update); };
     addEventListener("scroll", queue, options); addEventListener("resize", queue, options); update();
+    // Rest where the story does: the logo in place, every coin stacked, the finished overview. The pour gets the longest way.
+    if (!still) climb(story, [{ at: 0, ms: 1150 }, { at: .645, ms: 1900 }, { at: 1, ms: 1250 }], controller.signal);
 
     if (!still && matchMedia("(hover: hover)").matches) {
       let active: HTMLElement | null = null;
