@@ -12,10 +12,12 @@ import type { CloudConfig } from "@/lib/ledger-cloud-config";
 import { getSupabase } from "@/lib/ledger-cloud";
 import { EntryFields } from "./ledger-entry";
 import { aiProviders, type PersonalAIConfig } from "@/lib/ai-provider-config";
+import { readAssistant, STREAM_TYPE } from "@/lib/assistant-stream";
+import { quickReply } from "@/lib/quick-answers";
 import { AssistantAISettings } from "./assistant-ai-settings";
 
 type DownloadFile = { url: string; filename: string };
-type Message = ChatMessage & { id: string; evidence?: ReportEvidence[]; downloads?: DownloadFile[] };
+type Message = ChatMessage & { id: string; evidence?: ReportEvidence[]; downloads?: DownloadFile[]; instant?: boolean };
 const modeFor = (p: DraftPreview): ReimbursementMode => p.draft.people?.length ? "split" : !p.draft.reimbursable ? "none" : parseMoney(p.draft.reimbursable, p.currency) === parseMoney(p.draft.amount, p.currency) ? "full" : "partial";
 const evidenceLabel = (key: string) => ({ gross: "Gross expenses", spending: "Personal spending", cash: "Cash balance", invested: "Investment value", collected: "Reimbursements received", contribution: "Investment contributions", withdrawal: "Investment withdrawals", receivable: "Outstanding reimbursements" }[key] ?? key.replace(/([a-z])([A-Z])/g, "$1 $2").replaceAll("_", " "));
 const visibleKey = (key: string) => key !== "id" && !key.endsWith("_id") && !key.endsWith("_minor") && key !== "minor" && key !== "custom_values";
@@ -58,6 +60,7 @@ export function EntryAssistant({ workspace, reportWorkspace, currency, cloud, sh
   const [claims, setClaims] = useState<Record<string, ReimbursementMode>>({});
   const [problem, setProblem] = useState("");
   const [working, setWorking] = useState(false);
+  const [progress, setProgress] = useState({ question: "", status: "", text: "" });
   const [saving, setSaving] = useState(false);
   const [reading, setReading] = useState(false);
   const [acknowledged, setAcknowledged] = useState(false);
@@ -68,7 +71,7 @@ export function EntryAssistant({ workspace, reportWorkspace, currency, cloud, sh
   const thread = useRef<HTMLDivElement>(null);
   const form = useRef<HTMLFormElement>(null);
   const upload = useRef<HTMLInputElement>(null);
-  useEffect(() => { if (thread.current) thread.current.scrollTop = thread.current.scrollHeight; }, [messages, working]);
+  useEffect(() => { if (thread.current) thread.current.scrollTop = thread.current.scrollHeight; }, [messages, working, progress]);
   useEffect(() => () => { controller.current?.abort(); downloadUrls.current.forEach(url => URL.revokeObjectURL(url)); }, []);
   const checks = statementChecks(previews, statement);
   const needsAcknowledgement = checks.some(check => !check.ok);
@@ -92,32 +95,52 @@ export function EntryAssistant({ workspace, reportWorkspace, currency, cloud, sh
     } catch (error) { setProblem(error instanceof Error ? error.message : "Couldn’t attach this file."); }
     finally { setReading(false); if (upload.current) upload.current.value = ""; }
   }
+  function applyDrafts(result: AssistantResult) {
+    if (result.previews === null) return;
+    setPreviews(result.previews); setStatement(result.statement); setAcknowledged(false);
+    setSelected(new Set(result.previews.filter(p => !p.duplicates.length).map(p => p.draft.id)));
+    setClaims(Object.fromEntries(result.previews.map(p => [p.draft.id, modeFor(p)])));
+  }
   async function send(event: FormEvent) {
     event.preventDefault();
     if (busy.current || locked || !cloud || (!prompt.trim() && !files.length)) return;
-    if (messages.length >= 28) { setProblem("This chat is full. Submit or discard drafts, then start a new chat."); return; }
-    busy.current = true; setWorking(true); setProblem("");
-    const user: Message = { id: crypto.randomUUID(), role: "user", text: prompt.trim() || "Read this statement and prepare an editable transaction preview.", attachments: files };
-    const conversation = [...messages, user];
+    // Routine requests are answered from the records already on screen, without AI.
+    const quick = files.length ? null : quickReply(reportWorkspace, sheetId, prompt, currency, { hasDrafts: previews.length + changes.length > 0 });
+    if (quick) {
+      setProblem("");
+      setMessages(current => [...current, { id: crypto.randomUUID(), role: "user", text: prompt.trim() }, { id: crypto.randomUUID(), role: "assistant", text: quick.text, evidence: quick.evidence, instant: true }]);
+      setPrompt(""); applyDrafts(quick);
+      return;
+    }
+    await ask(prompt.trim() || "Read this statement and prepare an editable transaction preview.", messages, files);
+  }
+  function askAIInstead(id: string) {
+    const index = messages.findIndex(message => message.id === id);
+    // Drop the instant answer so the AI replies to the question itself.
+    if (index > 0) void ask(messages[index - 1].text, messages.slice(0, index - 1));
+  }
+  async function ask(text: string, history: Message[], attachments: Attachment[] = []) {
+    const composed = history === messages;
+    if (busy.current || locked || !cloud) return;
+    if (history.length >= 28) { setProblem("This chat is full. Submit or discard drafts, then start a new chat."); return; }
+    busy.current = true; setWorking(true); setProblem(""); setProgress({ question: composed ? text : "", status: "", text: "" });
+    const user: Message = { id: crypto.randomUUID(), role: "user", text, attachments };
+    const conversation = [...history, user];
     const abort = new AbortController(); controller.current = abort;
     try {
       const { data: { session }, error } = await getSupabase(cloud).auth.getSession();
       if (error || !session || session.user.id !== ownerId) throw Error("Your sign-in changed. Reload before using the assistant.");
-      const response = await fetch("/api/assistant", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${session.access_token}` }, signal: abort.signal,
+      const response = await fetch("/api/assistant", { method: "POST", headers: { "Content-Type": "application/json", Accept: STREAM_TYPE, Authorization: `Bearer ${session.access_token}` }, signal: abort.signal,
         body: JSON.stringify({ ...(personalAI ? { personalAI } : {}), messages: conversation.map(({ role, text, attachments }) => ({ role, text, attachments })), sheet_id: sheetId, currency,
           previews: previews.map(p => previewForModel({ ...p, draft: { ...p.draft, people: claims[p.draft.id] === "split" ? p.draft.people : undefined,
             reimbursable: claims[p.draft.id] === "none" ? "" : claims[p.draft.id] === "full" ? p.draft.amount : p.draft.reimbursable } })), statement }) });
-      const result = await response.json() as AssistantResult & { error?: string };
-      if (!response.ok) throw Error(result.error || "The assistant could not complete this request.");
+      const result = await readAssistant(response, event => setProgress(current => event.type === "text" ? { ...current, text: current.text + event.text }
+        : event.type === "reset" ? { ...current, text: "" } : { ...current, status: event.text }));
       const assistantId = crypto.randomUUID();
       setMessages([...conversation, { id: assistantId, role: "assistant", text: result.text, evidence: result.evidence }]);
-      setPrompt(""); setFiles([]);
+      if (composed) { setPrompt(""); setFiles([]); }
       if (result.changes?.length) setChanges(current => [...current, ...result.changes!]);
-      if (result.previews !== null) {
-        setPreviews(result.previews); setStatement(result.statement); setAcknowledged(false);
-        setSelected(new Set(result.previews.filter(p => !p.duplicates.length).map(p => p.draft.id)));
-        setClaims(Object.fromEntries(result.previews.map(p => [p.draft.id, modeFor(p)])));
-      }
+      applyDrafts(result);
       const downloads: DownloadFile[] = [];
       for (const requested of result.downloads ?? []) {
         const spec = reportDownloadSchema.parse(requested);
@@ -204,8 +227,11 @@ export function EntryAssistant({ workspace, reportWorkspace, currency, cloud, sh
           <div className="assistant-markdown"><Markdown remarkPlugins={[remarkGfm]} components={{ a: ({ children }) => <span>{children}</span>, img: () => null }}>{message.text}</Markdown></div>
           {message.attachments?.map((file, index) => <p className="assistant-file" key={index}><FileText size={14}/>{file.name}</p>)}
           {!!message.evidence?.length && <Evidence evidence={message.evidence}/>}
+          {message.instant && <p className="assistant-instant">Answered instantly by Finance Studio, without AI. <button type="button" className="button quiet" disabled={locked} onClick={() => askAIInstead(message.id)}>Ask AI instead</button></p>}
           {!!message.downloads?.length && <div className="assistant-downloads">{message.downloads.map(file => <a key={file.url} className="button secondary" href={file.url} download={file.filename}><Download size={17} aria-hidden="true"/>{file.filename}</a>)}</div>}</div>)}
-        {working && <p className="assistant-bubble" role="status">Reading your message and checking relevant records…</p>}
+        {working && progress.question && <div className="assistant-bubble you"><p>{progress.question}</p></div>}
+        {working && <div className="assistant-bubble" aria-live="off">{progress.text ? <div className="assistant-markdown"><Markdown remarkPlugins={[remarkGfm]} components={{ a: ({ children }) => <span>{children}</span>, img: () => null }}>{progress.text}</Markdown></div>
+          : <p role="status">{progress.status || "Reading your message and checking relevant records…"}</p>}</div>}
       </div>
       <div className="assistant-input-area">
         {!cloud && <p className="form-message">Sign in to a connected workspace to use AI. Demo records stay on this device.</p>}
@@ -218,7 +244,7 @@ export function EntryAssistant({ workspace, reportWorkspace, currency, cloud, sh
             : <button type="submit" className="button primary" aria-label="Send message" disabled={!cloud || locked || (!prompt.trim() && !files.length)}><ArrowUp size={19}/></button>}
           </div>
         </form>
-        <p className="assistant-privacy">{providerName} processes your messages, attachments and relevant records. Chat stays in this tab. <a href="/privacy" target="_blank" rel="noreferrer">Privacy</a></p>{reading && <p role="status">Attaching files…</p>}{problem && <p className="form-message error" role="alert">{problem}</p>}
+        <p className="assistant-privacy">Common questions and simple entries are handled on this device. For everything else, {providerName} processes your messages, attachments and relevant records. Chat stays in this tab. <a href="/privacy" target="_blank" rel="noreferrer">Privacy</a></p>{reading && <p role="status">Attaching files…</p>}{problem && <p className="form-message error" role="alert">{problem}</p>}
       </div>
     </section>
     <section className="panel assistant-preview ai-preview" aria-label="Review proposed changes">

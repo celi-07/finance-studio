@@ -74,6 +74,12 @@ To launch Google alongside email before Apple is ready, enable **Google** in the
 - Investment estimates use the last manually entered end-of-day valuation plus later contributions minus later withdrawals. Until you enter a valuation, the contributed balance supplies the estimate.
 - PDFs are generated in the browser with [Plus Jakarta Sans](https://github.com/tokotype/PlusJakartaSans). DejaVu Sans supplies fallback glyphs for scripts such as Greek and Cyrillic. For characters outside both fonts’ glyph sets, the original text remains in Finance Studio.
 
+## How the assistant answers
+
+- Common questions about totals, balances, largest expenses and claims are answered in the browser by [lib/quick-answers.ts](lib/quick-answers.ts), in English or Indonesian. So are simple entries such as “coffee 45k from BCA”. It answers only when it understands every word. Anything else goes to the AI, and **Ask AI instead** is always available.
+- AI replies stream as they are written. Chat starts with Gemini 3.5 Flash-Lite and switches to **GEMINI_MODEL** when it is busy. Messages with attachments start with **GEMINI_MODEL**.
+- Every draft still needs your review before it is saved.
+
 ## Spreadsheet entry
 
 Choose **Add entry → Spreadsheet** or use **Spreadsheet** on Transactions. Paste from Excel or Sheets into the first matching cell. Core columns are Date, Type, Description, Amount, Account and Category. The destination, reimbursement, notes and custom field columns follow. Use **YYYY-MM-DD** or **DD/MM/YYYY**, account and category names from the selected sheet, and each account’s currency for its amount. For example, enter **125.000,50** in IDR and **125,000.50** in USD. Each used row requires Date, Type, Description, Amount, and Account. Blank rows are skipped. Transfers need a destination, and reimbursable expenses need a payer. Custom fields are optional in spreadsheet entry. The whole batch stays open for correction when any row is invalid.
