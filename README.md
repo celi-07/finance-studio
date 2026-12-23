@@ -76,8 +76,8 @@ To launch Google alongside email before Apple is ready, enable **Google** in the
 
 ## How the assistant answers
 
-- Common questions about totals, balances, largest expenses and claims are answered in the browser by [lib/quick-answers.ts](lib/quick-answers.ts), in English or Indonesian. So are simple entries such as “coffee 45k from BCA”. It answers only when it understands every word. Anything else goes to the AI, and **Ask AI instead** is always available.
-- AI replies stream as they are written. Chat starts with Gemini 3.5 Flash-Lite and switches to **GEMINI_MODEL** when it is busy. Messages with attachments start with **GEMINI_MODEL**.
+- Common questions about totals, balances, comparisons, recent entries, goals and claims are answered in the browser by [lib/quick-answers.ts](lib/quick-answers.ts) and [lib/quick-lookups.ts](lib/quick-lookups.ts), in English or Indonesian. So are simple entries and transfers, one per line, such as “coffee 45k from BCA”. It answers only when it understands every word. Anything else goes to the AI, and **Ask AI instead** is always available.
+- AI replies stream as they are written. Requests start with Gemini 3.5 Flash-Lite, then try Gemini 3.1 Flash-Lite and **GEMINI_MODEL** when it is busy.
 - Every draft still needs your review before it is saved.
 
 ## Spreadsheet entry

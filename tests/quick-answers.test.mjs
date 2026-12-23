@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { emptyWorkspace, money, periodReport } from "../lib/ledger.ts";
+import { isIndonesian } from "../lib/quick-text.ts";
 import { likelyReports, parseQuestion, quickReply, suggestCategory } from "../lib/quick-answers.ts";
 import { readAssistant, STREAM_TYPE } from "../lib/assistant-stream.ts";
 import { handleAssistant, respondWithGemini } from "../lib/ai-server.ts";
@@ -42,9 +43,9 @@ test("common questions in English and Indonesian are understood with their perio
 });
 
 test("anything not fully understood goes to the AI instead of being guessed", () => {
-  for (const text of ["How much did I spend on coffee this month?", "Why are my expenses so high?", "compare my spending with last month", "expenses last week",
-    "my income and expenses", "balance of BCA", "largest expenses except rent", "How much should I save?", "summary for Business", "How much did I not spend?",
-    "spending between January and March 2026", "Download my summary as PDF", "expenses on 2026-12-03", "balance yesterday", "Halo", "expenses in USD and IDR"]) assert.equal(ask(text), null, text);
+  for (const text of ["Why are my expenses so high?", "compare my spending with John", "expenses last fortnight", "How much did I spend on food this month?", "spending on average", "spending on coffee and dinner",
+    "why did I spend more this month than last month", "my income and expenses", "balance of Mandiri", "spending on weekends", "how much did I spend with Sam yesterday", "largest expenses except rent", "How much should I save?", "summary for Business", "How much did I not spend?",
+    "spending between January and March 2026", "Download my summary as PDF", "expenses on 2026-12-03", "balance yesterday", "halo berapa", "expenses in USD and IDR"]) assert.equal(ask(text), null, text);
 });
 
 test("instant answers use the same totals as the ledger and keep currencies and sheets apart", () => {
@@ -84,7 +85,7 @@ test("simple entries become reviewable drafts with a learned category and no hid
 });
 
 test("complex or unclear entries go to the AI", () => {
-  for (const text of ["dinner 240k from BCA, Sam owes 90k", "lunch 45k from GoPay", "coffee and cake 45k from BCA", "transfer 100k from BCA to Wise", "coffee 45k last friday from BCA",
+  for (const text of ["coffee 45k from BCA\nand maybe lunch", "transfer 100k from BCA to BCA", "transfer 100k to GoPay", "dinner 240k from BCA, Sam owes 90k", "lunch 45k from GoPay", "coffee and cake 45k from BCA", "transfer 100k from BCA to Wise", "coffee 45k last friday from BCA",
     "refund 50k from BCA", "coffee 45k from BCA?", "coffee 45 from BCA", "iphone 15 12jt from BCA", "top up 100k from BCA", "netflix 149k every month from BCA", "50k from BCA"]) assert.equal(ask(text), null, text);
   assert.equal(ask("coffee 45k from BCA", { hasDrafts: true }), null);
   const required = setup(); required.field_definitions = [{ id: "ref", label: "Ref", field_type: "text", options: [], required: true, position: 0, archived: false }];
@@ -147,7 +148,7 @@ test("a busy or silent model switches to another model and stays bounded", async
   assert.deepEqual(models, ["gemini-3.5-flash-lite", "gemini-3.5-flash-lite"]);
   silent = false; models.length = 0;
   await assert.rejects(handleAssistant(request("Hello"), env, deps).then(r => readAssistant(r, () => {})), /temporarily busy/);
-  assert.deepEqual(models, [...Array(5).fill("gemini-3.5-flash-lite"), "gemini-3.5-flash", "gemini-3.5-flash", "gemini-3.5-flash-lite"]);
+  assert.deepEqual(models, [...Array(5).fill("gemini-3.5-flash-lite"), "gemini-3.1-flash-lite", "gemini-3.5-flash", "gemini-3.5-flash", "gemini-3.5-flash-lite"]);
 });
 
 test("a brief overload in the middle of an answer keeps the finished steps", async t => {
@@ -174,4 +175,64 @@ test("streaming accepts the proxied requests that Next.js passes to routes", asy
   const proxied = new Proxy(request("Hello"), { get(target, key) { const value = Reflect.get(target, key, target); return typeof value === "function" ? value.bind(target) : value; } });
   const respond = async () => ({ candidates: [{ finishReason: "STOP", content: { role: "model", parts: [{ text: "Hi" }] } }] });
   assert.equal((await readAssistant(await handleAssistant(proxied, env, { ...deps, respond }), () => {})).text, "Hi");
+});
+
+test("lookups by day, week, item, account and comparison match the ledger", () => {
+  const data = setup();
+  data.transactions.push(entry("Kopi susu", "expense", 2500000, { occurred_on: "2026-12-22", category_id: "food" }), entry("Taxi", "expense", 5000000, { occurred_on: "2026-12-21" }),
+    entry("Bus", "expense", 700000, { occurred_on: "2026-12-20" }), entry("Later", "expense", 900000, { occurred_on: "2026-12-30" }));
+  data.savings_goals = [{ id: "g", name: "Japan", currency: "IDR", target_minor: 100000000, reserved_minor: 25000000, target_on: null }];
+  const text = question => { const result = quickReply(data, "", question, "IDR", { now }); assert.ok(result, question); return result.text; };
+  // 23 December 2026 is a Wednesday, so the week starts on the 21st.
+  assert.ok(text("How much did I spend this week?").includes(money(7500000, "IDR")));
+  assert.ok(text("Berapa pengeluaran saya minggu ini?").includes("Total pengeluaran")); assert.ok(text("expenses yesterday").includes(money(2500000, "IDR")));
+  assert.ok(text("spending last 7 days").includes(money(8200000, "IDR"))); assert.match(text("expenses today"), /Nothing recorded/);
+  const coffee = text("How much did I spend on coffee this month?"); assert.ok(coffee.includes(money(4500050, "IDR"))); assert.ok(!coffee.includes("Kopi")); assert.match(coffee, /contains “coffee”/);
+  const meals = text("spending on meals this month"); assert.ok(meals.includes(money(27000000 + 4500050 + 2500000, "IDR"))); assert.match(meals, /All expenses in the “meals” category/);
+  assert.ok(text("pengeluaran untuk kopi bulan ini").includes(money(2500000, "IDR")));
+  const compare = text("Compare this month with last month"); assert.ok(compare.includes("November 2026 → December 2026"));
+  assert.ok(text("Bandingkan 2025 dengan 2026").includes(money(90000000, "IDR")));
+  const bca = periodReport({ ...data, accounts: data.accounts.slice(0, 2) }, "2026-12", "IDR").accounts.find(a => a.account.id === "bca").value;
+  for (const question of ["balance of BCA", "BCA balance", "saldo BCA", "How much money do I have in BCA?"]) assert.ok(text(question).includes(money(bca, "IDR")), question);
+  const recent = text("last 2 transactions"); assert.ok(recent.includes("Kopi susu")); assert.ok(recent.includes("Taxi")); assert.ok(!recent.includes("Later")); assert.ok(!recent.includes("Bus"));
+  assert.match(text("my savings goals"), /25%/); assert.match(text("What is my net worth?"), /Net worth through/); assert.match(text("cash flow this month"), /Net cash flow/);
+  assert.ok(text("halo").startsWith("Halo")); assert.ok(text("thanks").includes("welcome"));
+});
+
+test("several entries, transfers and entries without an account become drafts", () => {
+  const data = setup(); data.accounts.push(account("gopay", "GoPay", "IDR", { kind: "wallet" }));
+  const drafts = text => quickReply(data, "", text, "IDR", { now })?.previews;
+  const batch = drafts("- coffee 45k from BCA\n- lunch 30rb pakai GoPay kemarin\n- transfer 100k from BCA to GoPay");
+  assert.deepEqual(batch.map(p => [p.draft.kind, p.draft.amount, p.draft.account_id, p.draft.destination_account_id, p.draft.occurred_on]),
+    [["expense", "45.000", "bca", null, now], ["expense", "30.000", "gopay", null, "2026-12-22"], ["transfer", "100.000", "bca", "gopay", now]]);
+  assert.ok(batch.every(p => !Object.keys(p.errors).length));
+  const [open] = drafts("lunch 45k"); assert.equal(open.draft.account_id, ""); assert.deepEqual(Object.keys(open.errors), ["account_id"]);
+  assert.match(quickReply(data, "", "lunch 45k", "IDR", { now }).text, /Choose the account/);
+  assert.equal(drafts("lunch 45k from Mandiri"), undefined);
+});
+
+test("reply language follows the latest message", () => {
+  for (const text of ["Kenapa saldo saya turun?", "beli kopi 20rb", "Bandingkan bulan ini"]) assert.equal(isIndonesian(text), true, text);
+  for (const text of ["Why did my spending go up?", "lunch 45k from BCA", "Hi", "Set up a savings goal called Japan trip, target 20 juta IDR", "Show my saldo please and why"]) assert.equal(isIndonesian(text), false, text);
+});
+
+test("a clean draft finishes without another AI call, but problems and questions go back to the AI", async t => {
+  let calls = 0, warnings = [];
+  t.mock.method(globalThis, "fetch", async () => ++calls % 2 ? sse(chunk([{ functionCall: { id: "p", name: "prepare_transaction_preview", args: { entries: [{ kind: "expense", occurred_on: "2026-12-12", description: "Dinner", amount: "240000.00", currency: "IDR", account_id: "bca",
+    destination_account_id: null, category_id: "food", notes: "", reimbursable: "", counterparty: "", due_on: null, people: [], custom: {}, source: null, warnings }], statement: null } }, thoughtSignature: "s" }], "STOP")) : sse(chunk([{ text: "Explained" }], "STOP")));
+  const run = async text => { calls = 0; const result = await readAssistant(await handleAssistant(request(text), env, deps), () => {}); return [calls, result.text, result.previews.length]; };
+  assert.deepEqual(await run("Record the dinner with friends on 12 Dec for 240k"), [1, "I prepared a draft. Check the details in the review area, then submit to save.", 1]);
+  assert.deepEqual(await run("Record the dinner, and is that more than usual?"), [2, "Explained", 1]);
+  assert.deepEqual(await run("Record the dinner and summarise my month"), [2, "Explained", 1]);
+  warnings = ["The date is unclear."]; assert.deepEqual(await run("Record the dinner"), [2, "Explained", 1]);
+});
+
+test("harmless slips in a drafted entry are tidied without inventing a date", async t => {
+  const replies = [{ occurred_on: "2026-12-12", account_id: "bca", category_id: "null", due_on: "", notes: null, warnings: "[]" }, { account_id: "bca" }]; let calls = 0; const seen = [];
+  t.mock.method(globalThis, "fetch", async (url, options) => { seen.push(options.body); return calls >= replies.length * 2 - 1 || calls === 2 ? (calls++, sse(chunk([{ text: "Which date?" }], "STOP")))
+    : sse(chunk([{ functionCall: { id: "p", name: "prepare_transaction_preview", args: { entries: [{ kind: "expense", description: "Dinner", amount: "240000.00", currency: "IDR", ...replies[calls++] }] } }, thoughtSignature: "s" }], "STOP")); });
+  const ok = await readAssistant(await handleAssistant(request("Record the dinner on 12 Dec for 240k"), env, deps), () => {});
+  assert.equal(calls, 1); assert.deepEqual([ok.previews[0].draft.category_id, ok.previews[0].draft.due_on, ok.previews[0].draft.notes], [null, null, ""]);
+  await assert.rejects(handleAssistant(request("Record the dinner for 240k"), env, deps).then(r => readAssistant(r, () => {})), /occurred_on/);
+  assert.match(seen.at(-1), /occurred_on/);
 });

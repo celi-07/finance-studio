@@ -29,7 +29,7 @@ function dateFrom(token: string, dateToday: string) {
   if (month >= 0 && day) return parseDate([parts[2] ?? dateToday.slice(0, 4), String(month + 1).padStart(2, "0"), day.padStart(2, "0")].join("-"));
   return parseDate(token);
 }
-function amountFrom(text: string, fallback: Currency) {
+export function amountFrom(text: string, fallback: Currency) {
   const amounts = [...text.matchAll(amountPattern)];
   if (amounts.length !== 1) throw Error("Include one amount, such as 27rb, Rp 27.000, or USD 14.50.");
   const [token, prefix, numeric, suffix] = amounts[0];
