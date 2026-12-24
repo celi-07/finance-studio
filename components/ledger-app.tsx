@@ -3,8 +3,10 @@
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from "react";
 import { isAuthError } from "@supabase/supabase-js";
 import { ArrowLeft, ChartNoAxesCombined, CircleAlert, Download, HandCoins, Layers3, PanelsTopLeft, Pencil, Plus, ReceiptText, ShieldCheck, Sheet, SlidersHorizontal, Sparkles, Trash2, WalletCards } from "lucide-react";
-import { accountCurrency, accountName, activeFields, currencyForAccount, dayLabel, defaultCurrency, emptyWorkspace, entryClaims, withoutFinanceSheet, inPeriod, isCurrency, money, paymentKey, today, workspaceForBook, workspaceForCurrency, type Activity, type BalanceUpdate, type Collection, type Currency, type Entry, type Field as Definition, type FinanceBook, type Kind, type Receipt, type SavingsGoal, type Workspace } from "@/lib/ledger";
+import { accountCurrency, accountName, activeFields, currencyForAccount, dayLabel, defaultCurrency, emptyWorkspace, entryClaims, withoutFinanceSheet, inPeriod, isCurrency, money, paymentKey, today, workspaceForBook, workspaceForCurrency, type Activity, type BalanceUpdate, type Collection, type Currency, type Holding, type Entry, type Field as Definition, type FinanceBook, type Kind, type Receipt, type SavingsGoal, type Workspace } from "@/lib/ledger";
 import { createDemo, demoMonth, exportDemo, readDemo, writeDemo } from "@/lib/demo";
+import { holdingsValuation } from "@/lib/holdings";
+import { fetchPrices } from "@/lib/prices";
 import { deleteCloud, deleteCloudSheet, getSupabase, loadCloud, upsertCloud } from "@/lib/ledger-cloud";
 import { readVerificationClaims } from "@/lib/ledger-auth";
 import type { CloudConfig } from "@/lib/ledger-cloud-config";
@@ -12,6 +14,7 @@ import { downloadStatement } from "@/lib/statement";
 import { EntryDialog } from "./ledger-entry";
 import { BalanceUpdateDialog, BookDialog, DeleteSheetDialog, FinanceGuide, ManagementDialog, ReceiptDialog, Settings, TaskForm, ValueDialog, type Management } from "./ledger-settings";
 import { Brand, Empty, Field, FreshEntries, Modal, SignedInAccount } from "./ledger-ui";
+import { HoldingDialog, type PriceProblems } from "./ledger-holdings";
 import { LoadingScreen } from "./loading-screen";
 import { Picker, ReportingPeriod, type PeriodMode } from "./ledger-picker";
 import { CombinedOverview, filterActivity, Investments, Overview, Reimbursements, Transactions, type Filters } from "./ledger-views";
@@ -36,7 +39,7 @@ const personalSheet = "personal";
 type Panel =
   | { type: "entry"; original?: Entry; kind?: Kind; preset?: string; bulk?: boolean }
   | { type: "balance"; accountId?: string; original?: BalanceUpdate; allSheets?: boolean } | { type: "delete-balance"; update: BalanceUpdate }
-  | { type: "receive"; id?: string; incomeId?: string } | { type: "value"; id: string } | { type: "manage"; edit: Management }
+  | { type: "receive"; id?: string; incomeId?: string } | { type: "value"; id: string } | { type: "holding"; accountId: string; holding?: Holding } | { type: "delete-holding"; holding: Holding } | { type: "manage"; edit: Management }
   | { type: "delete"; entry: Entry } | { type: "receipt"; receipt: Receipt } | { type: "delete-receipt"; receipt: Receipt } | { type: "reset" } | { type: "guide" } | { type: "book"; book?: FinanceBook }
   | { type: "delete-sheet"; book: FinanceBook }
   | { type: "goal"; goal?: SavingsGoal } | { type: "delete-goal"; goal: SavingsGoal };
@@ -158,6 +161,8 @@ export default function LedgerApp({ cloud, welcomeFirst }: { cloud: CloudConfig 
   const [notice, setNotice] = useState("");
   const [fresh, setFresh] = useState<ReadonlySet<string>>(new Set());
   const [panel, setPanel] = useState<Panel | null>(null);
+  const [pricing, setPricing] = useState<readonly string[]>([]);
+  const [priceProblems, setPriceProblems] = useState<PriceProblems>({});
   const [exporting, setExporting] = useState(false);
   const [filters, setFilters] = useState<Filters>({ search: "", kind: "", account: "" });
   const [personFilter, setPersonFilter] = useState<{ sheet: string; currency: Currency; people: string[] }>();
@@ -290,6 +295,44 @@ export default function LedgerApp({ cloud, welcomeFirst }: { cloud: CloudConfig 
       setNotice(rows.length === 1 ? "Changes saved" : rows.length + " changes saved");
     } finally { saving.current = false; }
   }
+  /** Saves today's account value from its assets, but only when every asset has a price. */
+  async function saveHoldingsValue(accountId: string) {
+    const account = dataRef.current.accounts.find(row => row.id === accountId);
+    if (!account || account.archived || account.opening_date > today()) return false;
+    const valuation = holdingsValuation(dataRef.current, accountId, accountCurrency(account), crypto.randomUUID());
+    if (valuation) await save("investment_valuations", [valuation]);
+    return Boolean(valuation);
+  }
+  async function updatePrices(accountIds: string[]) {
+    if (pricing.length) return;
+    setPricing(accountIds); setProblem("");
+    try {
+      let saved = 0, trouble = "", failures = 0;
+      for (const accountId of accountIds) {
+        const holdings = dataRef.current.investment_holdings.filter(row => row.account_id === accountId), account = dataRef.current.accounts.find(row => row.id === accountId);
+        if (!holdings.length || !account) continue;
+        const { updated, failed, problem } = await fetchPrices(cloud, holdings, accountCurrency(account));
+        // Someone may have changed an amount or removed an asset while prices were on their way.
+        const latest = new Map(dataRef.current.investment_holdings.map(row => [row.id, row]));
+        const rows = updated.flatMap(row => { const now = latest.get(row.id); return now ? [{ ...now, price: row.price, price_currency: row.price_currency, rate: row.rate, priced_at: row.priced_at, price_source: row.price_source }] : []; });
+        if (rows.length) await save("investment_holdings", rows);
+        setPriceProblems(current => ({ ...current, [accountId]: failed.map(({ holding, reason }) => ({ id: holding.id, reason })) }));
+        if (await saveHoldingsValue(accountId)) saved++;
+        trouble ||= problem; failures += failed.length;
+      }
+      if (trouble) setProblem(trouble + " Your last saved prices are still shown.");
+      setNotice(failures ? "Some prices couldn’t be updated" : saved ? "Prices updated" : "");
+    } catch (error) { setProblem(errorText(error)); }
+    finally { setPricing([]); }
+  }
+  async function saveHolding(holding: Holding) {
+    await save("investment_holdings", [holding]);
+    void updatePrices([holding.account_id]);
+  }
+  async function removeHolding(holding: Holding) {
+    await removeRecord("investment_holdings", holding.id, "Asset removed");
+    await saveHoldingsValue(holding.account_id);
+  }
   async function removeEntry(entry: Entry) {
     if (dataRef.current.reimbursement_receipts.some(row => row.expense_id === entry.id || row.income_entry_id === entry.id)) {
       throw Error("Remove or unlink the associated reimbursement payments before deleting this entry.");
@@ -304,7 +347,7 @@ export default function LedgerApp({ cloud, welcomeFirst }: { cloud: CloudConfig 
       await save(validated.collection, validated.rows);
     }
   }
-  async function removeRecord(collection: "transactions" | "reimbursement_receipts" | "balance_updates", id: string, message: string, paymentGroup?: string) {
+  async function removeRecord(collection: "transactions" | "reimbursement_receipts" | "balance_updates" | "investment_holdings", id: string, message: string, paymentGroup?: string) {
     if (saving.current) throw Error("Another change is being saved. Try again in a moment.");
     const currentOwner = owner.current;
     if (configured && !currentOwner) throw Error("Sign in before deleting.");
@@ -460,7 +503,8 @@ export default function LedgerApp({ cloud, welcomeFirst }: { cloud: CloudConfig 
             onPayment={receipt => setPanel({ type: "receipt", receipt })}
             onOpen={id => { const entry = data.transactions.find(row => row.id === id); if (entry) setPanel({ type: "entry", original: entry }); }}/>}
           {!loading && route === "investments" && <Investments workspace={reportData} period={period} currency={currency} onEntry={openEntry} onValue={id => setPanel({ type: "value", id })}
-            onBalance={accountId => setPanel({ type: "balance", accountId })} onOpen={openActivity} onSettings={() => navigate("settings")}/>}
+            onBalance={accountId => setPanel({ type: "balance", accountId })} onOpen={openActivity} onSettings={() => navigate("settings")}
+            pricing={pricing} priceProblems={priceProblems} onPrices={ids => void updatePrices(ids)} onHolding={(accountId, holding) => setPanel({ type: "holding", accountId, holding })}/>}
           {!loading && route === "settings" && <Settings workspace={bookData} cloud={configured} onManage={edit => setPanel({ type: "manage", edit })}
             onMove={moveField} onReset={() => setPanel({ type: "reset" })} onExport={() => exportDemo(data)} onGuide={() => setPanel({ type: "guide" })}/>}
         </div>
@@ -493,6 +537,10 @@ export default function LedgerApp({ cloud, welcomeFirst }: { cloud: CloudConfig 
       if (route === "reimbursements" && !inPeriod(receipts[0].received_on, period)) setMonth(receipts[0].received_on.slice(0, 7));
       setNotice(receipts[0].income_entry_id ? "Payment linked" : "Payment recorded");
     }}/>}
+    {panel?.type === "holding" && <HoldingDialog workspace={data} accountId={panel.accountId} holding={panel.holding} cloud={cloud} close={close} save={saveHolding}
+      onDelete={() => { if (panel.holding) setPanel({ type: "delete-holding", holding: panel.holding }); }}/>}
+    {panel?.type === "delete-holding" && <TaskForm title={`Remove ${panel.holding.name}?`} subtitle={accountName(data, panel.holding.account_id)} label="Remove asset" destructive close={close} submit={() => removeHolding(panel.holding)}>
+      <p className="full">{data.investment_holdings.filter(row => row.account_id === panel.holding.account_id).length > 1 ? "Today’s account value becomes the total of what’s left. Earlier values stay as they were." : "This is the account’s last asset. Its estimate stays as it is until you add another or update the valuation."}</p></TaskForm>}
     {panel?.type === "value" && <ValueDialog workspace={bookData} accountId={panel.id} close={close} save={save}/>}
     {panel?.type === "balance" && <BalanceUpdateDialog workspace={panel.original || panel.allSheets ? data : bookData}
       accountId={panel.accountId} original={panel.original} month={periodMode === "month" ? month : today().slice(0, 7)} close={close}

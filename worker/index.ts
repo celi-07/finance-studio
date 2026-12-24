@@ -2,6 +2,7 @@ import handler from "vinext/server/fetch-handler";
 import { configuredCloud } from "../lib/ledger-cloud-config";
 import { handleDemoAssistant } from "../lib/ai-demo-server";
 import { handleAssistant } from "../lib/ai-server";
+import { handlePrices } from "../lib/price-server";
 
 function documentPolicy(env: Cloudflare.Env) {
   const random = crypto.getRandomValues(new Uint8Array(16));
@@ -35,6 +36,7 @@ const worker = {
     const pathname = new URL(request.url).pathname;
     if (pathname === "/api/assistant") return handleAssistant(request, env);
     if (pathname === "/api/ai-demo") return handleDemoAssistant(request, env);
+    if (pathname === "/api/prices") return handlePrices(request, env);
     // Ledger writes go directly to Supabase after the user reviews a preview.
     if (request.method !== "GET" && request.method !== "HEAD") {
       return new Response(null, { status: 405, headers: { Allow: "GET, HEAD" } });

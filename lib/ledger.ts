@@ -41,7 +41,12 @@ export type Entry = {
   reimbursement_claims?: ReimbursementShare[] | null;
 };
 export type Receipt = { id: string; expense_id: string; claim_id?: string | null; income_entry_id?: string | null; payment_group_id?: string | null; account_id: string; received_on: string; amount_minor: number; notes: string };
-export type Valuation = { id: string; investment_account_id: string; valued_on: string; value_minor: number };
+export type Valuation = { id: string; investment_account_id: string; valued_on: string; value_minor: number; source?: "holdings" | null; replaced_minor?: number | null };
+/** An asset inside an investment account. Quantities and prices are text, so long decimals survive saving. */
+export type Holding = {
+  id: string; account_id: string; kind: "crypto" | "security" | "cash" | "custom"; symbol: string; name: string; quantity: string; cost_minor: number | null;
+  price: string | null; price_currency: string | null; rate: string | null; priced_at: string | null; price_source: "yahoo" | "manual" | null; updated_on: string;
+};
 export type BalanceUpdate = { id: string; account_id: string; recorded_on: string; frequency: "weekly" | "monthly"; balance_minor: number };
 export type Workspace = {
   finance_books: FinanceBook[];
@@ -49,7 +54,7 @@ export type Workspace = {
   savings_goals: SavingsGoal[];
   accounts: Account[]; categories: Category[]; field_definitions: Field[];
   transactions: Entry[]; reimbursement_receipts: Receipt[]; investment_valuations: Valuation[];
-  balance_updates: BalanceUpdate[];
+  balance_updates: BalanceUpdate[]; investment_holdings: Holding[];
 };
 export type Collection = keyof Workspace;
 export type EntryDraft = Omit<Entry, "amount_minor" | "reimbursable_minor" | "reimbursement_claims" | "custom_values" | "kind"> & {
@@ -59,7 +64,7 @@ export type EntryDraft = Omit<Entry, "amount_minor" | "reimbursable_minor" | "re
 
 export const emptyWorkspace: Workspace = {
   finance_books: [], reimbursement_people: [], savings_goals: [], accounts: [], categories: [], field_definitions: [], transactions: [],
-  reimbursement_receipts: [], investment_valuations: [], balance_updates: [],
+  reimbursement_receipts: [], investment_valuations: [], balance_updates: [], investment_holdings: [],
 };
 const jakarta = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Jakarta", year: "numeric", month: "2-digit", day: "2-digit" });
 const rupiah = new Intl.NumberFormat("id-ID", { maximumFractionDigits: 0 });
@@ -139,6 +144,7 @@ function workspaceWithAccounts(workspace: Workspace, accounts: Account[]): Works
   return { ...workspace, accounts, transactions,
     reimbursement_receipts: workspace.reimbursement_receipts.filter(receipt => accountIds.has(receipt.account_id) && entryIds.has(receipt.expense_id)),
     investment_valuations: workspace.investment_valuations.filter(row => accountIds.has(row.investment_account_id)),
+    investment_holdings: workspace.investment_holdings.filter(row => accountIds.has(row.account_id)),
     balance_updates: workspace.balance_updates.filter(row => accountIds.has(row.account_id)),
   };
 }
@@ -167,6 +173,7 @@ export function withoutFinanceSheet(workspace: Workspace, bookId: string): Works
     transactions: workspace.transactions.filter(row => !accountIds.has(row.account_id)),
     reimbursement_receipts: workspace.reimbursement_receipts.filter(row => !accountIds.has(row.account_id)),
     investment_valuations: workspace.investment_valuations.filter(row => !accountIds.has(row.investment_account_id)),
+    investment_holdings: workspace.investment_holdings.filter(row => !accountIds.has(row.account_id)),
     balance_updates: workspace.balance_updates.filter(row => !accountIds.has(row.account_id)),
   };
 }

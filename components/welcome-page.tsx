@@ -129,10 +129,10 @@ export function WelcomePage({ demo, onStart }: { demo: boolean; onStart: () => v
       </section>
 
       <section id="product-tour" className="landing-tour" aria-labelledby="product-tour-title">
-        <div className="landing-copy"><h2 id="product-tour-title">Take the <span className="nowrap">70-second</span> tour.</h2><p>Finance Studio on desktop and phone, recorded in the real app with sample data.</p></div>
+        <div className="landing-copy"><h2 id="product-tour-title">Take the <span className="nowrap">80-second</span> tour.</h2><p>Finance Studio on desktop and phone, recorded in the real app with sample data.</p></div>
         <video controls playsInline preload="none" poster="/product-tour/poster.jpg" aria-labelledby="product-tour-title" width={1920} height={1080}>
-          <source src="/product-tour/finance-studio.mp4?v=5" type="video/mp4"/>
-          <track kind="captions" src="/product-tour/captions.en.vtt" srcLang="en" label="English"/>
+          <source src="/product-tour/finance-studio.mp4?v=6" type="video/mp4"/>
+          <track kind="captions" src="/product-tour/captions.en.vtt?v=6" srcLang="en" label="English"/>
           <a href="/product-tour/finance-studio.mp4">Open the product tour video</a>
         </video>
       </section>

@@ -18,6 +18,17 @@ To download an A4 statement, choose a reporting period and currency and select *
 - Investment estimates use the last manually entered end-of-day valuation plus later contributions minus later withdrawals. Until you enter a valuation, the contributed balance supplies the estimate.
 - PDFs are generated in the browser with [Plus Jakarta Sans](https://github.com/tokotype/PlusJakartaSans). DejaVu Sans supplies fallback glyphs for scripts such as Greek and Cyrillic. For characters outside both fonts’ glyph sets, the original text remains in Finance Studio.
 
+## Assets and prices
+
+In **Invest**, choose **Add asset** on an investment account to list what it holds: coins, shares, funds, cash, or anything you price yourself. **Update prices** asks Yahoo Finance for every price. The total becomes the account's value for that day, so Overview, charts and PDFs follow it.
+
+- **Currency.** Each account shows its assets in its own currency. If Yahoo Finance has no pair, such as BTC/IDR, the app uses the US dollar price and an exchange rate, and says so under the price. Shares quoted in another currency are converted the same way.
+- **When a price can't be fetched.** The last price stays, with its date. If an asset has never had a price, the day's total isn't saved until you enter one, so the account is never understated.
+- **Jakarta shares** can be counted in lots of 100. Search for the code, such as BBCA, and choose the Jakarta listing.
+- **Contributions and withdrawals** recorded after the day you last edited an asset count as cash until you edit the assets again. On the same day, update the cash amount yourself.
+- **A balance recorded for today** is used instead of the assets' total.
+- Prices can be delayed. They are estimates, not what you would receive on selling.
+
 ## Spreadsheet entry
 
 Choose **Add entry → Spreadsheet** or use **Spreadsheet** on Entries. Paste from Excel or Sheets into the first matching cell. Core columns are Date, Type, Description, Amount, Account and Category. The destination, reimbursement, notes and custom field columns follow. Use **YYYY-MM-DD** or **DD/MM/YYYY**, account and category names from the selected sheet, and each account’s currency for its amount. For example, enter **125.000,50** in IDR and **125,000.50** in USD. Each used row requires Date, Type, Description, Amount, and Account. Blank rows are skipped. Transfers need a destination, and reimbursable expenses need a payer. Custom fields are optional in spreadsheet entry. The whole batch stays open for correction when any row is invalid.

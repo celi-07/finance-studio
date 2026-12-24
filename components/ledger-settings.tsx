@@ -248,7 +248,7 @@ export function ValueDialog({ workspace, accountId, close, save }: { workspace: 
       throw Error("Edit the balance update for this date in Transactions.");
     }
     const sameDay = workspace.investment_valuations.find(item => item.investment_account_id === accountId && item.valued_on === date);
-    const valuation: Valuation = { id: sameDay?.id ?? id, investment_account_id: accountId, valued_on: date, value_minor: amount };
+    const valuation: Valuation = { id: sameDay?.id ?? id, investment_account_id: accountId, valued_on: date, value_minor: amount, ...(sameDay?.source ? { source: null, replaced_minor: null } : {}) };
     await save("investment_valuations", [valuation]);
   }
   return <TaskForm title="Update valuation" subtitle={accountName(workspace, accountId) + " · Enter the total investment value on this date."} close={close} submit={submit} label="Save valuation">

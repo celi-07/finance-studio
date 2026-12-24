@@ -4,12 +4,14 @@ import { useState, type CSSProperties, type ReactNode } from "react";
 import { DropdownMenu } from "radix-ui";
 import {
   ArrowDownLeft, ArrowRight, ArrowUpRight, BanknoteArrowDown, BanknoteArrowUp, CalendarDays, ChartNoAxesCombined, ChartPie,
-  Check, ChevronDown, FileClock, HandCoins, Layers3, ListFilter, Plus, Search, ShoppingBag, TicketCheck, Users, WalletCards, type LucideIcon,
+  Check, ChevronDown, FileClock, HandCoins, Layers3, ListFilter, Plus, RefreshCw, Search, ShoppingBag, TicketCheck, Users, WalletCards, type LucideIcon,
 } from "lucide-react";
 import {
   accountCurrency, accountName, activity, claims, dayLabel, kinds, majorAmount, money, monthLabel, overviewHistory, paymentKey, periodLabel, periodReport, reimbursementReport, shiftMonth, today, workspaceForBook,
-  type Activity, type Currency, type Kind, type Receipt, type Workspace,
+  type Activity, type Currency, type Holding, type Kind, type Receipt, type Workspace,
 } from "@/lib/ledger";
+import { showsHoldings } from "@/lib/holdings";
+import { AddHoldingButton, HoldingsList, type PriceProblems } from "./ledger-holdings";
 import { accountIcons, accountTones, ActivityRow, Empty, lean, palette } from "./ledger-ui";
 import { Picker } from "./ledger-picker";
 
@@ -365,12 +367,15 @@ export function Reimbursements({ workspace, period, currency, selectedPeople, on
   </>;
 }
 
-export function Investments({ workspace, period, currency, onEntry, onValue, onBalance, onOpen, onSettings }: {
+export function Investments({ workspace, period, currency, onEntry, onValue, onBalance, onOpen, onSettings, pricing, priceProblems, onPrices, onHolding }: {
   workspace: Workspace; period: string; currency: Currency; onEntry: (kind: Kind, id: string) => void; onValue: (id: string) => void; onSettings: () => void;
   onBalance: (id: string) => void; onOpen: (row: Activity) => void;
+  pricing: readonly string[]; priceProblems: PriceProblems; onPrices: (accountIds: string[]) => void; onHolding: (accountId: string, holding?: Holding) => void;
 }) {
   const format = (amount: number) => money(amount, currency);
   const report = periodReport(workspace, period, currency);
+  const current = showsHoldings(period), assets = new Set(workspace.investment_holdings.map(row => row.account_id));
+  const priced = current ? workspace.accounts.filter(account => account.kind === "investment" && !account.archived && assets.has(account.id)).map(account => account.id) : [];
   const holdings = report.accounts.filter(row => row.account.kind === "investment");
   const updates = activity(workspace, period, currency).filter(row => row.kind === "balance_update" &&
     holdings.some(holding => holding.account.id === row.accountId));
@@ -380,14 +385,17 @@ export function Investments({ workspace, period, currency, onEntry, onValue, onB
       <Metric title="Contributed this period" value={format(report.contribution)} hint="Cash moved into investments" tone="mint" icon={BanknoteArrowUp} period={period}/>
       <Metric title="Withdrawn this period" value={format(report.withdrawal)} hint="Cash returned from investments" tone="blue" icon={BanknoteArrowDown} period={period}/>
     </div>
-    <SectionHeading title="Holdings"/>
+    <SectionHeading title="Holdings" action={!!priced.length && <button type="button" className="button secondary price-button" onClick={() => onPrices(priced)} disabled={!!pricing.length}><RefreshCw size={16} aria-hidden="true" data-spin={!!pricing.length || undefined}/>{pricing.length ? "Updating prices…" : "Update prices"}</button>}/>
     {holdings.length ? <div className="holdings-grid">{holdings.map(({ account, basis, value, valuation }) => <article className="panel investment-card" key={account.id}>
       <div className="investment-name"><span className="glyph" data-tone="orchid" aria-hidden="true"><ChartNoAxesCombined size={20}/></span><div><h3>{account.name}</h3><p>{account.archived ? "Archived" : valuation ? "Valued " + dayLabel(valuation.valued_on) : "Contribution balance"}</p></div></div>
       <div className="investment-estimate"><span>Estimated value</span><strong className="investment-value">{format(value)}</strong></div>
       <dl className="compact-details"><div><dt>Contributed balance</dt><dd>{format(basis)}</dd></div><div><dt>Unrealized change</dt><dd className={value > basis ? "positive" : ""}>{valuation ? (value >= basis ? "+" : "−") + format(Math.abs(value - basis)) : "—"}</dd></div></dl>
+      {current && <HoldingsList workspace={workspace} account={account} problems={priceProblems[account.id] ?? []} updating={pricing.includes(account.id)} onEdit={holding => onHolding(account.id, holding)}/>}
       {!account.archived && <div className="button-line"><button className="button secondary" onClick={() => onEntry("investment_contribution", account.id)}>Contribute</button><button className="button secondary" onClick={() => onEntry("investment_withdrawal", account.id)}>Withdraw</button>
-        {account.opening_date <= today() && <button className="button secondary" onClick={() => onBalance(account.id)}>Record balance</button>}
-        <button className="button quiet" onClick={() => onValue(account.id)}>Update valuation</button></div>}
+        {/* With assets listed, their prices set the value, so the two manual ways step aside. */}
+        {current && account.opening_date <= today() && <AddHoldingButton onClick={() => onHolding(account.id)}/>}
+        {!assets.has(account.id) && <>{account.opening_date <= today() && <button className="button secondary" onClick={() => onBalance(account.id)}>Record balance</button>}
+          <button className="button quiet" onClick={() => onValue(account.id)}>Update valuation</button></>}</div>}
     </article>)}</div> : <div className="panel"><Empty title="No investment accounts yet" description="Create an investment account to track contributions and valuations." icon={ChartNoAxesCombined} action={<button className="button secondary" onClick={onSettings}>Manage accounts</button>}/></div>}
     {!!updates.length && <section className="panel date-group"><h2>Investment balance updates</h2>
       {updates.map(row => <ActivityRow key={row.id} row={row} workspace={workspace} onOpen={onOpen}/>)}</section>}
