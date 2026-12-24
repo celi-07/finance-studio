@@ -1,3 +1,4 @@
+import { accountHoldings, assetCode, priceRoute, showPrice, showQuantity, showsHoldings, unitPrice } from "./holdings.ts";
 import type { Activity, Currency, Workspace } from "./ledger.ts";
 import { accountName, activity, activityLabel, amountText, balanceUpdateTitle, balances, cashLedger, currencyLabel, dayLabel, formatMoneyInput, inPeriod, periodReport, periodLabel, periodStart, receiptClaimKey, reimbursementReport, today, workspaceForCurrency } from "./ledger.ts";
 
@@ -253,6 +254,14 @@ export async function createStatement(workspace: Workspace, period: string, curr
           ]) : [["No investment accounts", "", "", ""]],
           { 1: amountColumn, 2: amountColumn, 3: amountColumn },
           [["Estimated portfolio value", num(holdings.reduce((sum, row) => sum + (prior.get(row.account.id) ?? 0), 0)), "", num(report.invested)]]);
+        if (showsHoldings(period)) for (const { account } of holdings) {
+          const { rows: assets, moved, total } = accountHoldings(scope, account.id, currency);
+          if (assets.length) block(`Assets in ${account.name}`, ["Asset", "Quantity", "Price each", "Value"], [...assets.map(({ holding, value }) => [
+            holding.name + (holding.priced_at && !(holding.kind === "cash" && holding.symbol === currency) ? "\nPriced " + holding.priced_at.slice(0, 10) + (priceRoute(holding, currency) ? ", " + priceRoute(holding, currency) : "") : ""),
+            holding.kind === "cash" && holding.symbol === currency ? "" : showQuantity(holding.quantity) + " " + (holding.kind === "security" ? "shares" : holding.kind === "custom" ? "units" : assetCode(holding)),
+            unitPrice(holding) === null ? "No price" : holding.kind === "cash" && holding.symbol === currency ? "" : showPrice(unitPrice(holding)!, currency, "en-US").replace("\u00a0", " "), value === null ? "" : num(value)]),
+            ...(moved ? [["Movements since amounts were checked", "", "", num(moved)]] : [])], { 1: amountColumn, 2: amountColumn, 3: amountColumn }, total === null ? undefined : [["Total", "", "", num(total)]]);
+        }
         const rows = activity(scope, period, currency).filter(row => row.kind === "investment_contribution" || row.kind === "investment_withdrawal")
           .toSorted((a, b) => a.date.localeCompare(b.date));
         block("Investment movements in period", ["Date", "Description / account", "Contributed", "Withdrawn"], rows.length ? rows.map(row => [

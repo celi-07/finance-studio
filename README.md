@@ -4,16 +4,16 @@ A free personal finance tracker for spending, income, claims and investments, in
 
 **[Open Finance Studio](https://finance-studio.whiteeorangee.com)** · [Try the AI demo](https://finance-studio.whiteeorangee.com/ai-demo)
 
-[![Watch the 70-second Finance Studio tour](public/product-tour/poster.jpg)](https://finance-studio.whiteeorangee.com/#product-tour)
+[![Watch the 80-second Finance Studio tour](public/product-tour/poster.jpg)](https://finance-studio.whiteeorangee.com/#product-tour)
 
-[Watch the 70-second tour](https://finance-studio.whiteeorangee.com/#product-tour)
+[Watch the 80-second tour](https://finance-studio.whiteeorangee.com/#product-tour)
 
 ## What it does
 
 - **Overview** shows your cash balance, income, spending and what people owe you, by month, year or all time.
 - **Entries** takes a form, a pasted spreadsheet or a sentence like “coffee 45k from BCA”.
 - **Claims** splits shared expenses by person and tracks part payments.
-- **Invest** records contributions, withdrawals and valuations.
+- **Invest** records contributions, withdrawals and valuations, or lists the coins, shares and cash in each account and updates their prices from Yahoo Finance.
 - **Assistant** answers common questions on your device, in English or Indonesian. Harder questions and bank statements go to the AI, and you review every entry before it is saved.
 - **PDF statements** export from Overview, Entries, Claims and Invest. Each currency keeps its own totals, and dates use Jakarta time.
 

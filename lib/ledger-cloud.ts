@@ -15,8 +15,11 @@ function writeIssue(error: { code: string; message: string }, fallback: string) 
   if (error.code === "P0001") return Error(error.message);
   if (error.code === "23505") return Error("An entry with these details already exists. Refresh and try again.");
   if (error.code === "23503") return Error("This change conflicts with a linked record.");
+  if (missingTable(error)) return Error("Holdings need a database update first. Your other records are unaffected.");
   return Error(fallback);
 }
+// Before migration 013, or after undoing it, the rest of the app keeps working without holdings.
+const missingTable = (error: { code: string }) => error.code === "PGRST205" || error.code === "42P01";
 
 export async function loadCloud(supabase: SupabaseClient, userId: string): Promise<Workspace> {
   const collections = Object.keys(emptyWorkspace) as Collection[];
@@ -26,6 +29,7 @@ export async function loadCloud(supabase: SupabaseClient, userId: string): Promi
     for (let offset = 0; ; offset += size) {
       const { data, error } = await supabase.from(collection).select("*").eq("user_id", userId)
         .order("id").range(offset, offset + size - 1);
+      if (error && collection === "investment_holdings" && missingTable(error)) break;
       if (error) throw Error("Couldn’t load your records. Try again in a moment.");
       rows.push(...data);
       if (data.length < size) break;
