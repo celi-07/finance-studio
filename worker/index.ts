@@ -1,8 +1,8 @@
 import handler from "vinext/server/fetch-handler";
-import { configuredCloud } from "../lib/ledger-cloud-config";
-import { handleDemoAssistant } from "../lib/ai-demo-server";
-import { handleAssistant } from "../lib/ai-server";
-import { handlePrices } from "../lib/price-server";
+import { configuredCloud } from "../app/lib/ledger-cloud-config";
+import { handleDemoAssistant } from "../app/lib/ai-demo-server";
+import { handleAssistant } from "../app/lib/ai-server";
+import { handlePrices } from "../app/lib/price-server";
 
 function documentPolicy(env: Cloudflare.Env) {
   const random = crypto.getRandomValues(new Uint8Array(16));
@@ -11,11 +11,14 @@ function documentPolicy(env: Cloudflare.Env) {
   let googleSignIn = false;
   try {
     const cloud = configuredCloud(env);
-    if (cloud) projectOrigin = ` ${new URL(cloud.url).origin}`;
+    if (cloud) {
+      projectOrigin = ` ${new URL(cloud.url).origin}`;
+    }
     googleSignIn = Boolean(cloud?.googleClientId);
   } catch {
     // Invalid configuration renders the connection screen with same-origin access only.
   }
+
   const policy = [
     "default-src 'self'",
     `script-src 'self' 'nonce-${nonce}'${googleSignIn ? " https://accounts.google.com/gsi/client" : ""}`,
@@ -28,22 +31,33 @@ function documentPolicy(env: Cloudflare.Env) {
     "form-action 'self'",
     "frame-ancestors 'none'",
   ].join("; ");
+
   return { policy, googleSignIn };
 }
 
 const worker = {
   async fetch(request: Request, env: Cloudflare.Env, ctx: ExecutionContext) {
     const pathname = new URL(request.url).pathname;
-    if (pathname === "/api/assistant") return handleAssistant(request, env);
-    if (pathname === "/api/ai-demo") return handleDemoAssistant(request, env);
-    if (pathname === "/api/prices") return handlePrices(request, env);
+    if (pathname === "/api/assistant") {
+      return handleAssistant(request, env);
+    }
+    if (pathname === "/api/ai-demo") {
+      return handleDemoAssistant(request, env);
+    }
+    if (pathname === "/api/prices") {
+      return handlePrices(request, env);
+    }
     // Ledger writes go directly to Supabase after the user reviews a preview.
     if (request.method !== "GET" && request.method !== "HEAD") {
       return new Response(null, { status: 405, headers: { Allow: "GET, HEAD" } });
     }
-    if (/^\/(?:_next|_vinext)\/image\/?$/.test(pathname)) return new Response(null, { status: 404 });
+    if (/^\/(?:_next|_vinext)\/image\/?$/.test(pathname)) {
+      return new Response(null, { status: 404 });
+    }
 
-    if (import.meta.env.DEV) return handler.fetch(request, env, ctx);
+    if (import.meta.env.DEV) {
+      return handler.fetch(request, env, ctx);
+    }
 
     // Vinext uses the request policy to apply the nonce to its hydration scripts.
     const { policy, googleSignIn } = documentPolicy(env);
@@ -52,7 +66,9 @@ const worker = {
     requestHeaders.delete("Content-Security-Policy-Report-Only");
     const scopedRequest = new Request(request, { headers: requestHeaders });
     const response = await handler.fetch(scopedRequest, env, ctx);
-    if (!response.headers.get("Content-Type")?.startsWith("text/html")) return response;
+    if (!response.headers.get("Content-Type")?.startsWith("text/html")) {
+      return response;
+    }
 
     const headers = new Headers(response.headers);
     headers.set("Content-Security-Policy", policy);
@@ -62,7 +78,11 @@ const worker = {
     headers.set("Cross-Origin-Opener-Policy", "same-origin-allow-popups");
     headers.set("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
     headers.set("Cache-Control", "private, no-store");
-    return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
+    return new Response(response.body, {
+      status: response.status,
+      statusText: response.statusText,
+      headers,
+    });
   },
 };
 

@@ -4,7 +4,7 @@ To use your own Gemini, OpenAI or Claude key, see [Personal AI connections](pers
 
 ## How the assistant answers
 
-- Common questions about totals, balances, comparisons, recent entries, goals and claims are answered in the browser by [lib/quick-answers.ts](../lib/quick-answers.ts) and [lib/quick-lookups.ts](../lib/quick-lookups.ts), in English or Indonesian. So are simple entries and transfers, one per line, such as “coffee 45k from BCA”. It answers only when it understands every word. Anything else goes to the AI, and **Ask AI instead** is always available.
+- Common questions about totals, balances, comparisons, recent entries, goals and claims are answered in the browser by [app/lib/quick-answers.ts](../app/lib/quick-answers.ts) and [app/lib/quick-lookups.ts](../app/lib/quick-lookups.ts), in English or Indonesian. So are simple entries and transfers, one per line, such as “coffee 45k from BCA”. It answers only when it understands every word. Anything else goes to the AI, and **Ask AI instead** is always available.
 - AI replies stream as they are written. Requests start with Gemini 3.5 Flash-Lite, then try Gemini 3.1 Flash-Lite and **GEMINI_MODEL** when it is busy.
 - Every draft still needs your review before it is saved.
 

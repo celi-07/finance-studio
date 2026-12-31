@@ -1,0 +1,299 @@
+.filter-panel {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 13px;
+}
+.search-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 42px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  padding-left: 11px;
+  color: var(--muted);
+  min-width: 0;
+}
+.search-field {
+  flex: 1 1 230px;
+}
+.search-field:focus-within {
+  border-color: var(--focus);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 21%, transparent);
+}
+.search-field input:focus-visible {
+  outline: 0;
+}
+.search-field input {
+  min-width: 0;
+  width: 100%;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  padding: 8px 8px 8px 0;
+  color: var(--ink);
+  font-size: 0.87rem;
+}
+.results-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px;
+  min-height: 46px;
+  padding: 5px 0;
+}
+.result-label {
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+.result-label span {
+  margin: 0 4px;
+}
+.date-group {
+  padding: 10px 16px 3px;
+  margin-bottom: 15px;
+}
+.date-group h2 {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--muted);
+  font-size: 0.84rem;
+  padding: 3px 0 9px;
+}
+.status-tabs,
+.mode-switch {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 10px;
+  width: fit-content;
+  background: var(--control);
+  margin: 4px 0 18px;
+}
+.status-tabs button,
+.mode-switch button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 6px 11px;
+  min-height: 36px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 0.82rem;
+  font-weight: var(--font-emphasis);
+}
+.status-tabs button[aria-pressed="true"],
+.mode-switch button[aria-pressed="true"] {
+  color: var(--accent);
+  background: var(--surface);
+  border-color: var(--line);
+}
+.claim-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin: 4px 0 18px;
+}
+.claim-filters .status-tabs {
+  margin: 0;
+}
+.claim-filters > small {
+  font-size: 0.75rem;
+}
+.person-filter {
+  max-width: min(100%, 15rem);
+}
+.person-filter > svg {
+  flex: none;
+}
+.person-menu {
+  --anchor-width: var(--radix-dropdown-menu-trigger-width);
+  --available-height: var(--radix-dropdown-menu-content-available-height);
+  --transform-origin: var(--radix-dropdown-menu-content-transform-origin);
+  max-width: min(21rem, calc(100vw - 24px));
+}
+.person-menu .picker-option > span:first-child {
+  overflow-wrap: anywhere;
+}
+.person-menu-divider {
+  height: 1px;
+  background: var(--line);
+  margin: 4px 6px;
+}
+.claim-group {
+  margin-bottom: 17px;
+}
+.claim-group > h2 {
+  margin-bottom: 8px;
+}
+.claim-card,
+.investment-card {
+  padding: 17px;
+  min-width: 0;
+}
+.claim-top {
+  display: flex;
+  gap: 5px;
+}
+.pill {
+  border-radius: 999px;
+  padding: 3px 8px;
+  font-size: 0.73rem;
+  font-weight: var(--font-emphasis);
+}
+.text-link {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--accent);
+  font-weight: var(--font-emphasis);
+}
+.text-link:hover {
+  text-decoration: underline;
+}
+.claim-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 10px 0 1px;
+  text-align: start;
+}
+.claim-card p,
+.claim-caption,
+.compact-details dt {
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+.claim-amount,
+.claim-caption {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  align-items: center;
+}
+.claim-amount {
+  margin-top: 14px;
+}
+.claim-amount span {
+  font-size: 0.84rem;
+  color: var(--muted);
+}
+.claim-card progress {
+  appearance: none;
+  width: 100%;
+  height: 7px;
+  display: block;
+  border: 0;
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--control);
+  margin: 8px 0 5px;
+}
+.claim-card progress::-webkit-progress-bar {
+  background: var(--control);
+  border-radius: 999px;
+}
+.claim-card progress::-webkit-progress-value {
+  background: var(--flow-in);
+  border-radius: 999px;
+}
+.claim-card progress::-moz-progress-bar {
+  background: var(--flow-in);
+  border-radius: 999px;
+}
+.claim-card .button {
+  margin-top: 12px;
+}
+.receipt-list {
+  font-size: 0.8rem;
+  margin-top: 12px;
+}
+.receipt-list summary {
+  cursor: pointer;
+  font-weight: var(--font-emphasis);
+}
+.receipt-list[open] > summary {
+  margin-bottom: 9px;
+}
+.receipt-list > button + button {
+  margin-top: 6px;
+}
+.receipt-list > button,
+.compact-details > div {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--line);
+}
+.receipt-list > button {
+  width: 100%;
+  align-items: center;
+  min-height: 38px;
+  text-align: start;
+  color: var(--ink);
+  background: transparent;
+  border-radius: 8px;
+  padding-inline: 7px;
+}
+.receipt-list > button > span {
+  margin-inline-end: auto;
+}
+.receipt-list > button:hover {
+  background: var(--hover);
+}
+.investment-name {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.investment-value {
+  display: block;
+  margin-top: 12px;
+  font-size: 1.55rem;
+  letter-spacing: -0.045em;
+}
+.compact-details {
+  margin: 7px 0 13px;
+}
+.compact-details dd {
+  margin: 0;
+  max-width: 65%;
+  font-size: 0.84rem;
+  font-weight: var(--font-emphasis);
+  text-align: end;
+}
+.setting-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 0;
+  border-top: 1px solid var(--line);
+}
+.setting-row .category-dot {
+  margin-inline: 7px;
+}
+.setting-row > div {
+  flex: 1;
+  min-width: 0;
+}
+.setting-row strong,
+.setting-row small {
+  display: block;
+}
+.setting-row small {
+  color: var(--muted);
+}
+.setting-empty {
+  font-size: 0.86rem;
+  padding: 6px 0;
+}
