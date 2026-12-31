@@ -1,0 +1,44 @@
+/* Loading screen: the still logo first, then its 3D version in the same place. */
+.loading-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  background:
+    radial-gradient(ellipse 54rem 46rem at 1% -3%, var(--canvas-orchid), transparent 77%),
+    radial-gradient(ellipse 52rem 34rem at 101% 0, var(--canvas-peach), transparent 79%),
+    radial-gradient(ellipse 51rem 44rem at 86% 100%, var(--canvas-mint), transparent 80%),
+    linear-gradient(155deg, var(--canvas), var(--canvas-end));
+}
+.loading-object {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 400px;
+  max-width: 100vw;
+  height: 380px;
+}
+.loading-object img {
+  translate: 0 12px;
+}
+.loading-object canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  transition: opacity 260ms;
+}
+.loading-screen[data-live] canvas {
+  opacity: 1;
+}
+.loading-screen[data-live] img {
+  visibility: hidden;
+}
+.loading-screen p {
+  min-height: 1.45em;
+  color: var(--muted);
+  font-size: 0.92rem;
+}

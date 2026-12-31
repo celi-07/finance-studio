@@ -54,11 +54,13 @@ Open the address it prints. Leave the Supabase settings blank to use the demo, w
 
 | Folder | What is in it |
 | --- | --- |
-| `app` | Pages, API routes and the global styles |
-| `components/ledger-*` | The signed-in app |
-| `components/welcome-*` | The landing page: 3D coin scene, step-by-step scrolling and the on-page assistant |
-| `components/loading-*`, `scene-kit.ts` | The 3D loading screen, and the logo and coins it shares with the landing page |
-| `lib` | Totals, statements, the assistant and Supabase access |
+| `app/page.tsx`, `app/ai-demo`, `app/privacy`, `app/api` | Next.js routes. They stay thin and open a screen |
+| `app/screens/Ledger` | The signed-in app, with a folder for each screen inside it: Overview, Transactions, Reimbursements, Investments, Assistant and Settings |
+| `app/screens/Welcome` | The landing page: 3D coin scene, step-by-step scrolling and the on-page assistant |
+| `app/screens/Auth`, `AIDemo`, `Privacy` | Sign-in, the public AI demo and the privacy policy |
+| `app/components` | Parts that several screens share, such as dialogs, pickers and the 3D loading screen |
+| `app/lib` | Totals, statements, the assistant and Supabase access |
+| `app/styles` | The styles, imported in order by `app/globals.css` |
 | `supabase` | Database migrations and email templates |
 | `tests` | Tests for totals, statements and the assistant |
 

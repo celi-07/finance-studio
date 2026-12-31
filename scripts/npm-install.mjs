@@ -25,7 +25,9 @@ export class NpmCacheProgress {
   constructor(registry) {
     try {
       const value = new URL(registry);
-      if (["http:", "https:"].includes(value.protocol)) this.registry = value;
+      if (["http:", "https:"].includes(value.protocol)) {
+        this.registry = value;
+      }
     } catch {}
   }
 
@@ -33,14 +35,14 @@ export class NpmCacheProgress {
     const match = line.match(
       /^npm http (?:cache |fetch GET 200 )(\S+) \d+ms(?: attempt #\d+)? \(cache (hit|miss|revalidated|updated|skip)\)$/,
     );
-    if (!match) return;
+
+    if (!match) {
+      return;
+    }
     const [, spec, status] = match;
     // Pacote's direct content-cache log uses name@URL; HTTP cache logs use URL.
     const url = spec.replace(/^(?:@[^/]+\/)?[^@/]+@(?=https?:\/\/)/, "");
-    if (
-      url.length > 4096 ||
-      (this.entries.size >= MAX_PACKAGES && !this.entries.has(url))
-    ) {
+    if (url.length > 4096 || (this.entries.size >= MAX_PACKAGES && !this.entries.has(url))) {
       this.invalid = true;
       return;
     }
@@ -49,14 +51,19 @@ export class NpmCacheProgress {
   }
 
   counts(lock) {
-    if (this.invalid || lock?.lockfileVersion !== 3 || !lock.packages)
+    if (this.invalid || lock?.lockfileVersion !== 3 || !lock.packages) {
       return {};
+    }
+
     const urls = new Set(
       Object.values(lock.packages)
-        .map((pkg) => pkg?.resolved)
-        .filter((url) => typeof url === "string" && /^https?:\/\//.test(url)),
+        .map(pkg => pkg?.resolved)
+        .filter(url => typeof url === "string" && /^https?:\/\//.test(url)),
     );
-    if (!urls.size || urls.size > MAX_PACKAGES) return {};
+
+    if (!urls.size || urls.size > MAX_PACKAGES) {
+      return {};
+    }
     const observed = new Set();
     let downloaded = 0;
     for (const url of urls) {
@@ -70,25 +77,22 @@ export class NpmCacheProgress {
             ...new Set([
               url,
               new URL(locked.pathname, this.registry).href,
-              this.registry.href.replace(/\/$/, "") +
-                locked.pathname +
-                locked.search,
+              this.registry.href.replace(/\/$/, "") + locked.pathname + locked.search,
             ]),
           ];
         }
       }
-      const matches = candidates.filter((candidate) =>
-        this.entries.has(candidate),
-      );
-      if (
-        !matches.length ||
-        matches.some((candidate) => observed.has(candidate))
-      )
+      const matches = candidates.filter(candidate => this.entries.has(candidate));
+      if (!matches.length || matches.some(candidate => observed.has(candidate))) {
         return {};
-      for (const candidate of matches) observed.add(candidate);
+      }
+      for (const candidate of matches) {
+        observed.add(candidate);
+      }
       // A corrupt direct-cache hit followed by a mirror fetch is a download.
-      if (matches.some((candidate) => this.entries.get(candidate)))
+      if (matches.some(candidate => this.entries.get(candidate))) {
         downloaded++;
+      }
     }
     return {
       packages_reused: urls.size - downloaded,
@@ -136,35 +140,44 @@ export async function runNpmInstall(command, cacheSeed = "not_applicable") {
           maxBuffer: 4096,
         },
       );
-      if (configured.status === 0) registry = configured.stdout.trim();
+
+      if (configured.status === 0) {
+        registry = configured.stdout.trim();
+      }
     } catch {}
   }
   const progress = new NpmCacheProgress(registry);
   let receivedSignal;
-  const handlers = ["SIGINT", "SIGHUP", "SIGTERM"].map((signal) => {
+
+  const handlers = ["SIGINT", "SIGHUP", "SIGTERM"].map(signal => {
     const handler = () => {
       receivedSignal ??= signal;
     };
+
     process.on(signal, handler);
     return [signal, handler];
   });
+
   let result = { code: 1, signal: null };
   try {
     const child = spawn(executable, [...args, "--loglevel=http"], {
       env,
       stdio: ["inherit", "inherit", "pipe"],
     });
+
     const lines = createInterface({ input: child.stderr, crlfDelay: Infinity });
-    lines.on("line", (line) => {
+    lines.on("line", line => {
       progress.accept(line);
       // Do not add package URLs to normal helper output just for telemetry.
-      if (!line.startsWith("npm http ")) process.stderr.write(`${line}\n`);
+      if (!line.startsWith("npm http ")) {
+        process.stderr.write(`${line}\n`);
+      }
     });
     let startError;
-    child.once("error", (error) => {
+    child.once("error", error => {
       startError = error;
     });
-    result = await new Promise((resolve) =>
+    result = await new Promise(resolve =>
       child.once("close", (code, signal) => {
         resolve({
           code: startError ? (startError.code === "ENOENT" ? 127 : 1) : code,
@@ -173,10 +186,13 @@ export async function runNpmInstall(command, cacheSeed = "not_applicable") {
       }),
     );
     lines.close();
-    if (startError) process.stderr.write("Unable to start npm.\n");
+    if (startError) {
+      process.stderr.write("Unable to start npm.\n");
+    }
   } finally {
-    for (const [signal, handler] of handlers)
+    for (const [signal, handler] of handlers) {
       process.removeListener(signal, handler);
+    }
     result.signal ??= receivedSignal;
     try {
       let counts = {};
@@ -193,10 +209,7 @@ export async function runNpmInstall(command, cacheSeed = "not_applicable") {
           descriptor,
           `${JSON.stringify({
             version: 1,
-            cache_seed:
-              result.code === 0 && !result.signal
-                ? cacheSeed
-                : "decision_unavailable",
+            cache_seed: result.code === 0 && !result.signal ? cacheSeed : "decision_unavailable",
             ...counts,
           })}\n`,
         );
@@ -214,15 +227,12 @@ export async function runNpmInstall(command, cacheSeed = "not_applicable") {
   return result;
 }
 
-if (
-  process.argv[1] &&
-  path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)
-) {
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const [cacheSeed, ...command] = process.argv.slice(2);
   const result = await runNpmInstall(command, cacheSeed);
   process.exitCode = result.signal
     ? 128 + (osConstants.signals[result.signal] ?? 0)
-    : result.code ?? 1;
+    : (result.code ?? 1);
   if (result.signal) {
     try {
       process.kill(process.pid, result.signal);
