@@ -1,12 +1,15 @@
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { test } from "node:test";
-import { SITE_URL } from "../lib/site.ts";
+import { SITE_URL } from "../app/lib/site.ts";
 
 const read = path => readFileSync(new URL("../" + path, import.meta.url), "utf8");
 
 test("the sitemap lists existing pages on the canonical domain", () => {
-  const urls = [...read("public/sitemap.xml").matchAll(/<loc>(.*?)<\/loc>/g)].map(match => new URL(match[1]));
+  const urls = [...read("public/sitemap.xml").matchAll(/<loc>(.*?)<\/loc>/g)].map(
+    match => new URL(match[1]),
+  );
+
   assert.equal(urls.length, 3);
   for (const url of urls) {
     assert.equal(url.origin, SITE_URL);

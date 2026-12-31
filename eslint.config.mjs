@@ -5,6 +5,10 @@ import nextTs from "eslint-config-next/typescript";
 const eslintConfig = defineConfig([
   ...nextVitals,
   ...nextTs,
+  {
+    files: ["app/**", "worker/**", "tests/**", "scripts/**", "*.{ts,mjs}"],
+    rules: { curly: ["error", "all"] },
+  },
   globalIgnores([
     "dist/**",
     ".vinext/**",

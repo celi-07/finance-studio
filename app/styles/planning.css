@@ -1,0 +1,276 @@
+.planning-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+  margin-top: clamp(24px, 3vw, 32px);
+}
+.panel.calendar-panel {
+  --panel-tint: var(--wash-rose);
+}
+.panel.goals-panel {
+  --panel-tint: var(--wash-mint);
+}
+.calendar-panel,
+.goals-panel {
+  padding: clamp(12px, 2vw, 22px);
+  min-width: 0;
+}
+.activity-calendar {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+  margin-top: 13px;
+}
+.calendar-weekday {
+  text-align: center;
+  color: var(--muted);
+  font-size: 0.69rem;
+}
+.calendar-day {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  min-height: 49px;
+  min-width: 0;
+  padding: 3px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--ink);
+  background: var(--surface);
+}
+.calendar-day[data-activity] {
+  background: linear-gradient(145deg, var(--activity-wash), var(--surface));
+}
+.calendar-day[data-activity="spending"] {
+  --activity-wash: var(--wash-rose);
+}
+.calendar-day[data-activity="income"] {
+  --activity-wash: var(--wash-mint);
+}
+.calendar-day[data-activity="other"] {
+  --activity-wash: var(--wash-orchid);
+}
+.calendar-day[aria-current="date"] > span {
+  font-weight: var(--font-emphasis);
+  text-decoration: underline;
+}
+.calendar-day[aria-pressed="true"] {
+  border-color: var(--tone-coral);
+  box-shadow: inset 0 0 0 1px var(--tone-coral);
+}
+.calendar-day small {
+  display: grid;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+  font-size: clamp(0.57rem, 1vw, 0.72rem);
+}
+.calendar-day b.calendar-income {
+  color: var(--positive);
+}
+.calendar-day b.calendar-spending {
+  color: var(--tone-coral);
+}
+.calendar-detail {
+  margin-top: 15px;
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+.calendar-detail h3 {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.calendar-detail > p,
+.goal-empty {
+  color: var(--muted);
+  font-size: 0.85rem;
+  margin-top: 8px;
+}
+.reserve-grid,
+.goal-grid {
+  display: grid;
+  gap: 9px;
+}
+.reserve-summary {
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--wash-mint) 54%, var(--surface));
+  border: 1px solid var(--line);
+  padding: 10px 12px;
+  display: grid;
+  gap: 7px;
+  margin: 0;
+}
+.reserve-summary div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.82rem;
+}
+.reserve-summary dt {
+  color: var(--muted);
+}
+.reserve-summary dd {
+  margin: 0;
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--font-emphasis);
+}
+.goal-grid {
+  margin-top: 12px;
+}
+.goal-card {
+  background: linear-gradient(
+    130deg,
+    var(--surface),
+    color-mix(in srgb, var(--wash-orchid) 34%, var(--surface))
+  );
+  color: var(--ink);
+  text-align: start;
+  border: 1px solid var(--line);
+  border-radius: 15px;
+  padding: 12px;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 9px;
+  align-items: center;
+}
+.goal-card:hover {
+  border-color: var(--tone-orchid);
+}
+.goal-title,
+.goal-amount {
+  display: grid;
+  gap: 2px;
+}
+.goal-title small,
+.goal-amount small {
+  color: var(--muted);
+}
+.goal-ring {
+  display: grid;
+  place-items: center;
+  width: 50px;
+  height: 50px;
+  border-radius: 50%;
+  background:
+    radial-gradient(closest-side, var(--surface) 78%, transparent 80%),
+    conic-gradient(var(--tone-orchid) var(--goal-progress), var(--line) 0);
+  font-size: 0.7rem;
+  font-weight: var(--font-emphasis);
+}
+.goal-amount {
+  grid-column: span 2;
+}
+.goal-empty {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+}
+.form-grid.payment-fields {
+  padding-inline: 0;
+}
+.payment-allocations {
+  min-width: 0;
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  display: grid;
+  gap: 10px;
+}
+.payment-allocations legend {
+  padding-inline: 4px;
+  font-size: 0.83rem;
+  font-weight: var(--font-emphasis);
+}
+.payment-allocation {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+}
+.payment-allocation .field {
+  grid-column: 1;
+  overflow-wrap: anywhere;
+}
+.payment-allocation:not(:has(button)) .field {
+  grid-column: 1 / -1;
+}
+.payment-total {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+.history-note {
+  margin-top: 12px;
+  padding: 10px 13px;
+  border-inline-start: 3px solid var(--tone-amber);
+  border-radius: 8px;
+  background: var(--wash-peach);
+  color: var(--ink);
+  font-size: 0.86rem;
+}
+.entry-mode .history-note {
+  margin: 16px 20px 0;
+}
+.day-popover {
+  width: 316px;
+}
+.day-popover .rdp-root {
+  --rdp-accent-color: var(--tone-orchid);
+  --rdp-accent-background-color: var(--wash-orchid);
+  --rdp-day-width: clamp(31px, 10vw, 39px);
+  --rdp-day-height: 36px;
+  --rdp-day_button-width: var(--rdp-day-width);
+  --rdp-day_button-height: var(--rdp-day-height);
+}
+.day-popover .rdp-months {
+  margin-inline: auto;
+  width: fit-content;
+}
+.day-popover .rdp-selected .rdp-day_button {
+  background: var(--wash-orchid);
+}
+.day-popover .rdp-day_button:hover {
+  background: var(--hover);
+}
+.day-popover .rdp-month_caption {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  overflow: hidden;
+}
+.date-caption {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) minmax(66px, auto) auto;
+  gap: 4px;
+  align-items: center;
+  margin-bottom: 8px;
+}
+.date-caption .picker-trigger {
+  min-height: 36px;
+  padding-inline: 7px;
+  gap: 5px;
+}
+.date-caption .icon-button {
+  width: 29px;
+}
+.reporting-period {
+  display: flex;
+  min-width: 0;
+  gap: 6px;
+  align-items: stretch;
+}
+.reporting-period > .picker-trigger {
+  width: auto;
+}
+.planning-grid.goals-only {
+  grid-template-columns: minmax(0, 1fr);
+}
