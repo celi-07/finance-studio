@@ -42,7 +42,6 @@ import {
   type Kind,
   money,
   paymentKey,
-  type SavingsGoal,
   today,
   withoutFinanceSheet,
   type Workspace,
@@ -51,11 +50,12 @@ import {
 } from "@/lib/ledger";
 import { readVerificationClaims } from "@/lib/ledger-auth";
 import {
+  ConflictError,
   deleteCloud,
   deleteCloudSheet,
   getSupabase,
   loadCloud,
-  upsertCloud,
+  saveCloud,
 } from "@/lib/ledger-cloud";
 import type { CloudConfig } from "@/lib/ledger-cloud-config";
 import { fetchPrices } from "@/lib/prices";
@@ -64,6 +64,7 @@ import { downloadStatement } from "@/lib/statement";
 import { AuthScreen } from "@/screens/Auth";
 import { VerifyEmail } from "@/screens/Auth/VerifyEmail";
 import { EntryAssistant } from "@/screens/Ledger/Assistant";
+import { ConflictDialog } from "@/screens/Ledger/ConflictDialog";
 import { EntryDialog } from "@/screens/Ledger/EntryDialog";
 import { Investments } from "@/screens/Ledger/Investments";
 import { HoldingDialog } from "@/screens/Ledger/Investments/HoldingDialog";
@@ -161,6 +162,7 @@ export default function LedgerApp({
   const [pricing, setPricing] = useState<readonly string[]>([]);
   const [priceProblems, setPriceProblems] = useState<PriceProblems>({});
   const [exporting, setExporting] = useState(false);
+  const [conflict, setConflict] = useState("");
   const [filters, setFilters] = useState<Filters>({ search: "", kind: "", account: "" });
 
   const [personFilter, setPersonFilter] = useState<{
@@ -388,6 +390,38 @@ export default function LedgerApp({
     }
   }
 
+  /** Throws the error on, after offering a refresh when this page has old data. */
+  function reportConflict(error: unknown): never {
+    if (error instanceof ConflictError) {
+      setConflict(error.message);
+    }
+    throw error;
+  }
+
+  /** Loads the latest records without reloading the page, so assistant drafts stay. */
+  async function refresh() {
+    const currentOwner = owner.current;
+    if (!cloud || !currentOwner) {
+      return;
+    }
+    if (saving.current) {
+      throw Error("Another change is being saved. Try again in a moment.");
+    }
+    saving.current = true;
+    try {
+      const latest = await loadCloud(getSupabase(cloud), currentOwner);
+      if (currentOwner === owner.current) {
+        update(latest);
+        setPanel(null);
+        setProblem("");
+        setConflict("");
+        setNotice("Latest version loaded");
+      }
+    } finally {
+      saving.current = false;
+    }
+  }
+
   async function save<K extends Collection>(collection: K, rows: Workspace[K]) {
     if (saving.current) {
       throw Error("Another change is being saved. Try again in a moment.");
@@ -398,27 +432,40 @@ export default function LedgerApp({
     }
     saving.current = true;
     try {
-      if (cloud && currentOwner) {
-        await upsertCloud(getSupabase(cloud), currentOwner, collection, rows);
-      }
+      const { saved, error } =
+        cloud && currentOwner
+          ? await saveCloud(
+              getSupabase(cloud),
+              currentOwner,
+              collection,
+              rows,
+              dataRef.current[collection],
+            )
+          : { saved: rows, error: undefined };
+
       if (currentOwner !== owner.current) {
         throw Error("Your account changed while saving. Reopen the entry.");
       }
-      const ids = new Set(rows.map(row => row.id));
+      const ids = new Set(saved.map(row => row.id));
 
       const next = {
         ...dataRef.current,
-        [collection]: [...dataRef.current[collection].filter(row => !ids.has(row.id)), ...rows],
+        [collection]: [...dataRef.current[collection].filter(row => !ids.has(row.id)), ...saved],
       };
 
       if (!configured) {
         writeDemo(next);
       }
       update(next);
+      if (error) {
+        throw error;
+      }
       if (collection === "transactions") {
         setFresh(ids);
       }
       setNotice(rows.length === 1 ? "Changes saved" : rows.length + " changes saved");
+    } catch (error) {
+      reportConflict(error);
     } finally {
       saving.current = false;
     }
@@ -553,7 +600,11 @@ export default function LedgerApp({
 
   async function removeRecord(
     collection:
-      "transactions" | "reimbursement_receipts" | "balance_updates" | "investment_holdings",
+      | "transactions"
+      | "reimbursement_receipts"
+      | "balance_updates"
+      | "investment_holdings"
+      | "savings_goals",
     id: string,
     message: string,
     paymentGroup?: string,
@@ -568,7 +619,8 @@ export default function LedgerApp({
     saving.current = true;
     try {
       if (cloud && currentOwner) {
-        await deleteCloud(getSupabase(cloud), currentOwner, collection, id, paymentGroup);
+        const original = dataRef.current[collection].find(row => row.id === id) ?? { id };
+        await deleteCloud(getSupabase(cloud), currentOwner, collection, original, paymentGroup);
       }
       if (currentOwner !== owner.current) {
         throw Error("Your account changed while deleting.");
@@ -588,6 +640,8 @@ export default function LedgerApp({
       }
       update(next);
       setNotice(message);
+    } catch (error) {
+      reportConflict(error);
     } finally {
       saving.current = false;
     }
@@ -612,38 +666,6 @@ export default function LedgerApp({
     entryClaims(receiptExpense).find(
       person => person.id === (currentReceipt.claim_id ?? receiptExpense.id),
     );
-
-  async function removeGoal(goal: SavingsGoal) {
-    if (saving.current) {
-      throw Error("Another change is being saved. Try again in a moment.");
-    }
-    const currentOwner = owner.current;
-    if (configured && !currentOwner) {
-      throw Error("Sign in before deleting.");
-    }
-    saving.current = true;
-    try {
-      if (cloud && currentOwner) {
-        await deleteCloud(getSupabase(cloud), currentOwner, "savings_goals", goal.id);
-      }
-      if (currentOwner !== owner.current) {
-        throw Error("Your account changed while deleting.");
-      }
-
-      const next = {
-        ...dataRef.current,
-        savings_goals: dataRef.current.savings_goals.filter(row => row.id !== goal.id),
-      };
-
-      if (!configured) {
-        writeDemo(next);
-      }
-      update(next);
-      setNotice("Goal removed");
-    } finally {
-      saving.current = false;
-    }
-  }
 
   async function removeSheet(book: FinanceBook) {
     if (saving.current) {
@@ -1114,7 +1136,7 @@ export default function LedgerApp({
             title="Remove this goal?"
             subtitle="The set-aside amount becomes available to spend."
             close={close}
-            submit={() => removeGoal(panel.goal)}
+            submit={() => removeRecord("savings_goals", panel.goal.id, "Goal removed")}
             label="Remove goal"
           >
             <p className="full muted">{panel.goal.name}</p>
@@ -1321,6 +1343,9 @@ export default function LedgerApp({
               setNotice("Demo reset");
             }}
           />
+        )}
+        {conflict && (
+          <ConflictDialog message={conflict} close={() => setConflict("")} refresh={refresh} />
         )}
         {notice && (
           <div className="toast" role="status">

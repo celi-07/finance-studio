@@ -1,6 +1,6 @@
 "use client";
 
-import { type ReactNode, useEffect, useRef } from "react";
+import { type ReactNode, useEffect, useId, useRef } from "react";
 import { X } from "lucide-react";
 
 export function Modal({
@@ -21,6 +21,7 @@ export function Modal({
   locked?: boolean;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
 
   useEffect(() => {
     const dialog = ref.current;
@@ -39,7 +40,7 @@ export function Modal({
   return (
     <dialog
       ref={ref}
-      aria-labelledby="dialog-title"
+      aria-labelledby={titleId}
       className={"modal " + (wide ? "modal-wide" : "")}
       onCancel={event => {
         event.preventDefault();
@@ -51,7 +52,7 @@ export function Modal({
       <div className="modal-scroll" tabIndex={-1}>
         <div className={"modal-header" + (accentHeader ? " modal-header-accent" : "")}>
           <div>
-            <h2 id="dialog-title">{title}</h2>
+            <h2 id={titleId}>{title}</h2>
             {subtitle && <p>{subtitle}</p>}
           </div>
           <button

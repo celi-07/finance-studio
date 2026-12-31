@@ -115,6 +115,8 @@ export type Entry = {
   counterparty: string;
   due_on: string | null;
   reimbursement_claims?: ReimbursementShare[] | null;
+  /** Set by the database on every save. Shows whether an entry changed since it was opened. */
+  updated_at?: string;
 };
 
 export type Receipt = {
@@ -181,7 +183,12 @@ export type Collection = keyof Workspace;
 
 export type EntryDraft = Omit<
   Entry,
-  "amount_minor" | "reimbursable_minor" | "reimbursement_claims" | "custom_values" | "kind"
+  | "amount_minor"
+  | "reimbursable_minor"
+  | "reimbursement_claims"
+  | "custom_values"
+  | "kind"
+  | "updated_at"
 > & {
   amount: string;
   reimbursable: string;
